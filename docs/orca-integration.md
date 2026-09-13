@@ -24,9 +24,11 @@ interface: org.scanocr.ScanOCR.PageEvents
 signal:    PageReady(s page_id)
 ```
 
-After loading the new text, ScanOCR places the GTK caret at zero, calls
-`grab_focus()`, and schedules the signal with `GLib.idle_add()`. It does not
-inspect or wait for AT-SPI.
+After loading the new text, ScanOCR calls `grab_focus()`. On the following GTK
+idle it forces the buffer caret to zero, then starts short asynchronous GLib
+retries to confirm that the editor still has GTK focus and offset zero before
+emitting the signal. These retries are bounded to one second. It does not
+inspect or wait for AT-SPI; that remains the extension's responsibility.
 
 The extension subscribes in `on_ready()` or `on_enabled()` and unsubscribes in
 `on_disabled()` and `on_shutdown()`. On `PageReady`, it checks Orca's read-only

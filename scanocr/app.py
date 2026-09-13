@@ -14,6 +14,9 @@ from .i18n import _
 from .model import Document, Page
 from .page_ready import PageReadyEmitter
 
+_NEW_PAGE_READY_ATTEMPTS = 40
+_NEW_PAGE_READY_RETRY_MS = 25
+
 
 class ScanOCRWindow(Adw.ApplicationWindow):
     """The phase-one list/detail window."""
@@ -23,7 +26,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         application: Adw.Application,
         page_ready: PageReadyEmitter,
     ) -> None:
-        super().__init__(application=application, title=APPLICATION_NAME)
+        super().__init__()
+        self.set_application(application)
+        self.set_title(APPLICATION_NAME)
         self.set_default_size(900, 620)
 
         self.document = Document()
@@ -32,33 +37,34 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._updating_page_list = False
         self._loading_text = False
 
-        self.page_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.page_list = Gtk.ListBox()
+        self.page_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.page_list.add_css_class("navigation-sidebar")
         self.page_list.update_property(
             [Gtk.AccessibleProperty.LABEL],
             [_("Pages")],
         )
-        self.page_list.set_placeholder(Gtk.Label(label=_("No scanned pages")))
+        empty_label = Gtk.Label()
+        empty_label.set_label(_("No scanned pages"))
+        self.page_list.set_placeholder(empty_label)
         self.page_list.connect("row-selected", self._on_row_selected)
         self.page_list.connect("row-activated", self._on_row_activated)
         page_keys = Gtk.EventControllerKey()
         page_keys.connect("key-pressed", self._on_page_list_key_pressed)
         self.page_list.add_controller(page_keys)
 
-        page_scroller = Gtk.ScrolledWindow(
-            child=self.page_list,
-            hscrollbar_policy=Gtk.PolicyType.NEVER,
-            min_content_width=220,
-        )
+        page_scroller = Gtk.ScrolledWindow()
+        page_scroller.set_child(self.page_list)
+        page_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        page_scroller.set_min_content_width(220)
 
-        self.text_view = Gtk.TextView(
-            editable=True,
-            left_margin=18,
-            right_margin=18,
-            top_margin=18,
-            bottom_margin=18,
-            wrap_mode=Gtk.WrapMode.WORD_CHAR,
-        )
+        self.text_view = Gtk.TextView()
+        self.text_view.set_editable(True)
+        self.text_view.set_left_margin(18)
+        self.text_view.set_right_margin(18)
+        self.text_view.set_top_margin(18)
+        self.text_view.set_bottom_margin(18)
+        self.text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self.text_view.update_property(
             [Gtk.AccessibleProperty.LABEL],
             [_('OCR text for the selected page')],
@@ -67,18 +73,22 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         text_buffer = self.text_view.get_buffer()
         text_buffer.connect("changed", self._on_text_changed)
         text_buffer.connect("notify::cursor-position", self._on_cursor_position_changed)
-        text_scroller = Gtk.ScrolledWindow(child=self.text_view, hexpand=True, vexpand=True)
+        text_scroller = Gtk.ScrolledWindow()
+        text_scroller.set_child(self.text_view)
+        text_scroller.set_hexpand(True)
+        text_scroller.set_vexpand(True)
 
-        split = Gtk.Paned(
-            orientation=Gtk.Orientation.HORIZONTAL,
-            start_child=page_scroller,
-            end_child=text_scroller,
-            position=250,
-            shrink_start_child=False,
-        )
+        split = Gtk.Paned()
+        split.set_orientation(Gtk.Orientation.HORIZONTAL)
+        split.set_start_child(page_scroller)
+        split.set_end_child(text_scroller)
+        split.set_position(250)
+        split.set_shrink_start_child(False)
 
         header = Adw.HeaderBar()
-        self.scan_button = Gtk.Button(label=_("Scan"), action_name="win.fake-scan")
+        self.scan_button = Gtk.Button()
+        self.scan_button.set_label(_("Scan"))
+        self.scan_button.set_action_name("win.fake-scan")
         self.scan_button.set_tooltip_text(_("Add a test page (Alt+S)"))
         header.pack_start(self.scan_button)
 
@@ -96,14 +106,14 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append_section(None, page_menu)
         menu.append_section(None, document_menu)
-        menu_button = Gtk.MenuButton(
-            icon_name="open-menu-symbolic",
-            menu_model=menu,
-            tooltip_text=_("Main Menu"),
-        )
+        menu_button = Gtk.MenuButton()
+        menu_button.set_icon_name("open-menu-symbolic")
+        menu_button.set_menu_model(menu)
+        menu_button.set_tooltip_text(_("Main Menu"))
         header.pack_end(menu_button)
 
-        toolbar_view = Adw.ToolbarView(content=split)
+        toolbar_view = Adw.ToolbarView()
+        toolbar_view.set_content(split)
         toolbar_view.add_top_bar(header)
         self.set_content(toolbar_view)
 
@@ -131,11 +141,65 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._rebuild_page_list()
         self._show_page(page)
         page.caret_offset = 0
+        self.text_view.grab_focus()
+        GLib.idle_add(
+            self._reset_new_page_caret,
+            page.id,
+            _NEW_PAGE_READY_ATTEMPTS,
+        )
+        self._update_action_states()
+
+    def _reset_new_page_caret(self, page_id: str, attempts: int) -> bool:
+        """Force a new page to offset zero after GTK has applied focus."""
+
+        if self.document.selected_page_id != page_id:
+            return GLib.SOURCE_REMOVE
+
+        self.text_view.grab_focus()
         text_buffer = self.text_view.get_buffer()
         text_buffer.place_cursor(text_buffer.get_start_iter())
-        self.text_view.grab_focus()
-        GLib.idle_add(self.page_ready.emit, page.id)
-        self._update_action_states()
+        page = self.document.selected_page
+        if page is not None:
+            page.caret_offset = 0
+
+        GLib.timeout_add(
+            _NEW_PAGE_READY_RETRY_MS,
+            self._emit_page_ready_if_stable,
+            page_id,
+            attempts,
+        )
+        return GLib.SOURCE_REMOVE
+
+    def _emit_page_ready_if_stable(self, page_id: str, attempts: int) -> bool:
+        """Emit only after the focused GTK editor still reports offset zero."""
+
+        if self.document.selected_page_id != page_id:
+            return GLib.SOURCE_REMOVE
+
+        text_buffer = self.text_view.get_buffer()
+        insert = text_buffer.get_insert()
+        caret_offset = text_buffer.get_iter_at_mark(insert).get_offset()
+        if self.text_view.has_focus() and caret_offset == 0:
+            self.page_ready.emit(page_id)
+            return GLib.SOURCE_REMOVE
+
+        if attempts > 1:
+            self.text_view.grab_focus()
+            text_buffer.place_cursor(text_buffer.get_start_iter())
+            GLib.timeout_add(
+                _NEW_PAGE_READY_RETRY_MS,
+                self._emit_page_ready_if_stable,
+                page_id,
+                attempts - 1,
+            )
+        else:
+            print(
+                _(
+                    "Page {page_id} was not announced because its editor focus "
+                    "or caret could not be initialized."
+                ).format(page_id=page_id)
+            )
+        return GLib.SOURCE_REMOVE
 
     def _on_row_selected(self, _list_box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if self._updating_page_list or row is None:
@@ -316,10 +380,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
     ) -> None:
         if not self.document.pages:
             return
-        dialog = Adw.AlertDialog(
-            heading=_("Clear Document?"),
-            body=_("This will permanently remove all pages and their edited text."),
-        )
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("Clear Document?"))
+        dialog.set_body(_("This will permanently remove all pages and their edited text."))
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("clear", _("Clear"))
         dialog.set_default_response("cancel")
@@ -363,7 +426,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         selected_row = None
         total = len(self.document.pages)
         for index, page in enumerate(self.document.pages, start=1):
-            row = Gtk.ListBoxRow(selectable=True, activatable=True)
+            row = Gtk.ListBoxRow()
+            row.set_selectable(True)
+            row.set_activatable(True)
             row.page_id = page.id
             page_label = _("Page {position} of {total}").format(
                 position=index,
@@ -377,16 +442,24 @@ class ScanOCRWindow(Adw.ApplicationWindow):
                 [page_label, orientation_label],
             )
 
-            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            box = Gtk.Box()
+            box.set_orientation(Gtk.Orientation.HORIZONTAL)
+            box.set_spacing(12)
             box.set_margin_top(9)
             box.set_margin_bottom(9)
             box.set_margin_start(12)
             box.set_margin_end(12)
             box.append(Gtk.Image.new_from_icon_name("image-x-generic-symbolic"))
 
-            labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            title = Gtk.Label(label=page_label, xalign=0)
-            orientation = Gtk.Label(label=orientation_label, xalign=0)
+            labels = Gtk.Box()
+            labels.set_orientation(Gtk.Orientation.VERTICAL)
+            labels.set_spacing(2)
+            title = Gtk.Label()
+            title.set_label(page_label)
+            title.set_xalign(0)
+            orientation = Gtk.Label()
+            orientation.set_label(orientation_label)
+            orientation.set_xalign(0)
             orientation.add_css_class("dim-label")
             labels.append(title)
             labels.append(orientation)
@@ -402,7 +475,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 
 class ScanOCRApplication(Adw.Application):
     def __init__(self) -> None:
-        super().__init__(application_id=APPLICATION_ID)
+        super().__init__()
+        self.set_application_id(APPLICATION_ID)
         self.page_ready: PageReadyEmitter | None = None
 
     def do_startup(self) -> None:

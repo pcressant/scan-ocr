@@ -27,6 +27,14 @@ class DocumentTests(unittest.TestCase):
         )
         self.assertIs(self.document.selected_page, new_page)
 
+    def test_new_page_caret_does_not_inherit_previous_page_offset(self) -> None:
+        self.document.selected_page.caret_offset = 42
+
+        new_page = make_page(4)
+        self.document.add_page(new_page)
+
+        self.assertEqual(new_page.caret_offset, 0)
+
     def test_duplicate_id_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             self.document.add_page(make_page(2))

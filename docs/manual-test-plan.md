@@ -28,9 +28,7 @@ it because Orca validates its SHA-256 hash.
 Start ScanOCR in a second terminal:
 
 ```sh
-nix-shell \
-  -p 'python3.withPackages (ps: [ ps.pygobject3 ])' gtk4 libadwaita \
-  --run 'python3 -m scanocr'
+nix run .#scanocr
 ```
 
 Expected initial state: an empty page list, an unavailable empty text view, and
@@ -97,6 +95,16 @@ into the label, avoiding duplicate Orca output.
 
 Repeat Alt+S five times in total. The five pages must contain different fixture
 texts; a sixth scan may cycle back to the first text but receives a new ID.
+
+Reproduce the previously observed stale-caret case explicitly:
+
+1. On Page 1, move the caret to the final line.
+2. Press Alt+S to create Page 2.
+3. Confirm that focus is in Page 2's text editor.
+4. In Accerciser, confirm that its AT-SPI caret offset is 0 when `PageReady` is
+   emitted.
+5. Confirm that Orca starts Say All at the beginning of Page 2, not at its final
+   line.
 
 ## 5. List and text navigation
 
