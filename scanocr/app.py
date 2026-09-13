@@ -6,7 +6,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import APPLICATION_ID, APPLICATION_NAME
 from .fake_scanner import FakeScanner
@@ -31,6 +31,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.page_list.set_placeholder(Gtk.Label(label=_("No scanned pages")))
         self.page_list.connect("row-selected", self._on_row_selected)
         self.page_list.connect("row-activated", self._on_row_activated)
+        page_keys = Gtk.EventControllerKey()
+        page_keys.connect("key-pressed", self._on_page_list_key_pressed)
+        self.page_list.add_controller(page_keys)
 
         page_scroller = Gtk.ScrolledWindow(
             child=self.page_list,
@@ -69,9 +72,20 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.scan_button.set_tooltip_text(_("Add a test page (Alt+S)"))
         header.pack_start(self.scan_button)
 
+        page_menu = Gio.Menu()
+        page_menu.append(_("Move Page Up"), "win.move-up")
+        page_menu.append(_("Move Page Down"), "win.move-down")
+        page_menu.append(_("Rotate Left"), "win.rotate-left")
+        page_menu.append(_("Rotate Right"), "win.rotate-right")
+        page_menu.append(_("Remove Selected Page"), "win.remove-selected")
+
+        document_menu = Gio.Menu()
+        document_menu.append(_("Remove Last Page"), "win.remove-last")
+        document_menu.append(_("Clear Document…"), "win.clear-document")
+
         menu = Gio.Menu()
-        menu.append(_("Remove Last Page"), "win.remove-last")
-        menu.append(_("Clear Document…"), "win.clear-document")
+        menu.append_section(None, page_menu)
+        menu.append_section(None, document_menu)
         menu_button = Gtk.MenuButton(
             icon_name="open-menu-symbolic",
             menu_model=menu,
@@ -83,15 +97,23 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         toolbar_view.add_top_bar(header)
         self.set_content(toolbar_view)
 
+        self._actions: dict[str, Gio.SimpleAction] = {}
         self._add_action("fake-scan", self._on_fake_scan)
         self._add_action("switch-pane", self._on_switch_pane)
-        self._add_action("remove-last", lambda *_args: None)
-        self._add_action("clear-document", lambda *_args: None)
+        self._add_action("move-up", self._on_move_up)
+        self._add_action("move-down", self._on_move_down)
+        self._add_action("rotate-left", self._on_rotate_left)
+        self._add_action("rotate-right", self._on_rotate_right)
+        self._add_action("remove-selected", self._on_remove_selected)
+        self._add_action("remove-last", self._on_remove_last)
+        self._add_action("clear-document", self._on_clear_document)
+        self._update_action_states()
 
     def _add_action(self, name: str, callback) -> None:
         action = Gio.SimpleAction.new(name, None)
         action.connect("activate", callback)
         self.add_action(action)
+        self._actions[name] = action
 
     def _on_fake_scan(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
         page = self.scanner.scan()
@@ -99,6 +121,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._rebuild_page_list()
         self._show_page(page)
         self.text_view.grab_focus()
+        self._update_action_states()
 
     def _on_row_selected(self, _list_box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if self._updating_page_list or row is None:
@@ -106,6 +129,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._remember_current_caret()
         page = self.document.select(row.page_id)
         self._show_page(page)
+        self._update_action_states()
 
     def _on_row_activated(self, _list_box: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
         if row.page_id != self.document.selected_page_id:
@@ -113,6 +137,19 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             self.document.select(row.page_id)
             self._show_page(self.document.selected_page)
         self.text_view.grab_focus()
+
+    def _on_page_list_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        modifiers = state & Gtk.accelerator_get_default_mod_mask()
+        if keyval == Gdk.KEY_Delete and modifiers == 0:
+            self._on_remove_selected(None, None)
+            return True
+        return False
 
     def _on_text_changed(self, text_buffer: Gtk.TextBuffer) -> None:
         if self._loading_text or self.document.selected_page is None:
@@ -170,6 +207,136 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         else:
             self.scan_button.grab_focus()
 
+    def _focus_is_in_page_list(self) -> bool:
+        focus = self.get_focus()
+        return focus is self.page_list or (
+            focus is not None and focus.is_ancestor(self.page_list)
+        )
+
+    def _focus_selected_row(self) -> None:
+        row = self.page_list.get_selected_row()
+        if row is not None:
+            row.grab_focus()
+
+    def _show_selected_or_empty(self) -> None:
+        if self.document.selected_page is not None:
+            self._show_page(self.document.selected_page)
+            return
+        self._loading_text = True
+        self.text_view.get_buffer().set_text("")
+        self.text_view.set_sensitive(False)
+        self._loading_text = False
+
+    def _on_move_up(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
+        self._move_selected(-1)
+
+    def _on_move_down(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
+        self._move_selected(1)
+
+    def _move_selected(self, offset: int) -> None:
+        focus_list = self._focus_is_in_page_list()
+        self._remember_current_caret()
+        if not self.document.move_selected(offset):
+            return
+        self._rebuild_page_list()
+        if focus_list:
+            self._focus_selected_row()
+        self._update_action_states()
+
+    def _on_rotate_left(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        self._rotate_selected(clockwise=False)
+
+    def _on_rotate_right(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        self._rotate_selected(clockwise=True)
+
+    def _rotate_selected(self, clockwise: bool) -> None:
+        focus_list = self._focus_is_in_page_list()
+        changed = (
+            self.document.rotate_selected_right()
+            if clockwise
+            else self.document.rotate_selected_left()
+        )
+        if not changed:
+            return
+        self._rebuild_page_list()
+        if focus_list:
+            self._focus_selected_row()
+        self._update_action_states()
+
+    def _on_remove_selected(
+        self,
+        _action: Gio.SimpleAction | None,
+        _parameter: GLib.Variant | None,
+    ) -> None:
+        self._remember_current_caret()
+        if self.document.remove_selected() is None:
+            return
+        self._rebuild_page_list()
+        self._show_selected_or_empty()
+        if self.document.selected_page is None:
+            self.scan_button.grab_focus()
+        else:
+            self._focus_selected_row()
+        self._update_action_states()
+
+    def _on_remove_last(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        self._remember_current_caret()
+        if self.document.remove_last() is None:
+            return
+        self._rebuild_page_list()
+        self._show_selected_or_empty()
+        if self.document.selected_page is None:
+            self.scan_button.grab_focus()
+        else:
+            self._focus_selected_row()
+        self._update_action_states()
+
+    def _on_clear_document(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        if not self.document.pages:
+            return
+        dialog = Adw.AlertDialog(
+            heading=_("Clear Document?"),
+            body=_("This will permanently remove all pages and their edited text."),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("clear", _("Clear"))
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect("response", self._on_clear_response)
+        dialog.present(self)
+
+    def _on_clear_response(self, _dialog: Adw.AlertDialog, response: str) -> None:
+        if response != "clear":
+            return
+        self.document.clear()
+        self._rebuild_page_list()
+        self._show_selected_or_empty()
+        self.scan_button.grab_focus()
+        self._update_action_states()
+
+    def _update_action_states(self) -> None:
+        has_page = self.document.selected_page is not None
+        has_pages = bool(self.document.pages)
+        selected_index = self.document.selected_index
+        self._actions["remove-selected"].set_enabled(has_page)
+        self._actions["remove-last"].set_enabled(has_pages)
+        self._actions["clear-document"].set_enabled(has_pages)
+        self._actions["rotate-left"].set_enabled(has_page)
+        self._actions["rotate-right"].set_enabled(has_page)
+        self._actions["move-up"].set_enabled(selected_index is not None and selected_index > 0)
+        self._actions["move-down"].set_enabled(
+            selected_index is not None and selected_index < len(self.document.pages) - 1
+        )
+
     def _rebuild_page_list(self) -> None:
         self._updating_page_list = True
         while row := self.page_list.get_first_child():
@@ -219,6 +386,10 @@ class ScanOCRApplication(Adw.Application):
         GLib.set_application_name(APPLICATION_NAME)
         self.set_accels_for_action("win.fake-scan", ["<Alt>s"])
         self.set_accels_for_action("win.switch-pane", ["F6"])
+        self.set_accels_for_action("win.move-up", ["<Alt>Up"])
+        self.set_accels_for_action("win.move-down", ["<Alt>Down"])
+        self.set_accels_for_action("win.rotate-left", ["<Alt>Left"])
+        self.set_accels_for_action("win.rotate-right", ["<Alt>Right"])
 
     def do_activate(self) -> None:
         window = self.get_active_window()
