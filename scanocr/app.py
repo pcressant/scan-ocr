@@ -12,17 +12,23 @@ from . import APPLICATION_ID, APPLICATION_NAME
 from .fake_scanner import FakeScanner
 from .i18n import _
 from .model import Document, Page
+from .page_ready import PageReadyEmitter
 
 
 class ScanOCRWindow(Adw.ApplicationWindow):
     """The phase-one list/detail window."""
 
-    def __init__(self, application: Adw.Application) -> None:
+    def __init__(
+        self,
+        application: Adw.Application,
+        page_ready: PageReadyEmitter,
+    ) -> None:
         super().__init__(application=application, title=APPLICATION_NAME)
         self.set_default_size(900, 620)
 
         self.document = Document()
         self.scanner = FakeScanner()
+        self.page_ready = page_ready
         self._updating_page_list = False
         self._loading_text = False
 
@@ -120,7 +126,11 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.document.add_page(page)
         self._rebuild_page_list()
         self._show_page(page)
+        page.caret_offset = 0
+        text_buffer = self.text_view.get_buffer()
+        text_buffer.place_cursor(text_buffer.get_start_iter())
         self.text_view.grab_focus()
+        GLib.idle_add(self.page_ready.emit, page.id)
         self._update_action_states()
 
     def _on_row_selected(self, _list_box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
@@ -380,10 +390,15 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 class ScanOCRApplication(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APPLICATION_ID)
+        self.page_ready: PageReadyEmitter | None = None
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         GLib.set_application_name(APPLICATION_NAME)
+        connection = self.get_dbus_connection()
+        if connection is None:
+            raise RuntimeError(_("ScanOCR requires a D-Bus session connection"))
+        self.page_ready = PageReadyEmitter(connection)
         self.set_accels_for_action("win.fake-scan", ["<Alt>s"])
         self.set_accels_for_action("win.switch-pane", ["F6"])
         self.set_accels_for_action("win.move-up", ["<Alt>Up"])
@@ -394,8 +409,16 @@ class ScanOCRApplication(Adw.Application):
     def do_activate(self) -> None:
         window = self.get_active_window()
         if window is None:
-            window = ScanOCRWindow(self)
+            if self.page_ready is None:
+                raise RuntimeError(_("The PageReady interface was not initialized"))
+            window = ScanOCRWindow(self, self.page_ready)
         window.present()
+
+    def do_shutdown(self) -> None:
+        if self.page_ready is not None:
+            self.page_ready.close()
+            self.page_ready = None
+        Adw.Application.do_shutdown(self)
 
 
 def main() -> int:
