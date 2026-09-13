@@ -330,8 +330,12 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.document.clear()
         self._rebuild_page_list()
         self._show_selected_or_empty()
-        self.scan_button.grab_focus()
+        GLib.idle_add(self._focus_scan_button)
         self._update_action_states()
+
+    def _focus_scan_button(self) -> bool:
+        self.scan_button.grab_focus()
+        return GLib.SOURCE_REMOVE
 
     def _update_action_states(self) -> None:
         has_page = self.document.selected_page is not None
