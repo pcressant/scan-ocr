@@ -1,0 +1,63 @@
+# Orca `main` integration notes
+
+The integration was designed against Orca `main` commit
+`de99ae922893a10caadfac1db0bf4b67af3bb16d` from 2026-09-12. At implementation
+time, the relevant files in the locally installed Orca 51.0 build were
+byte-for-byte identical to that commit.
+
+Current upstream references:
+
+- [user extension API](https://github.com/GNOME/orca/blob/de99ae922893a10caadfac1db0bf4b67af3bb16d/docs/user-extensions.md)
+- [`Extension` and extension settings](https://github.com/GNOME/orca/blob/de99ae922893a10caadfac1db0bf4b67af3bb16d/src/orca/extension.py)
+- [extension discovery and lifecycle](https://github.com/GNOME/orca/blob/de99ae922893a10caadfac1db0bf4b67af3bb16d/src/orca/extension_loader.py)
+- [remote controller](https://github.com/GNOME/orca/blob/de99ae922893a10caadfac1db0bf4b67af3bb16d/docs/remote-controller.md)
+- [native Say All implementation](https://github.com/GNOME/orca/blob/de99ae922893a10caadfac1db0bf4b67af3bb16d/src/orca/say_all_presenter.py)
+- [focus manager](https://github.com/GNOME/orca/blob/de99ae922893a10caadfac1db0bf4b67af3bb16d/src/orca/focus_manager.py)
+
+## Boundary
+
+ScanOCR owns the session-bus name `org.scanocr.ScanOCR` and exports the signal:
+
+```text
+path:      /org/scanocr/ScanOCR/PageEvents
+interface: org.scanocr.ScanOCR.PageEvents
+signal:    PageReady(s page_id)
+```
+
+After loading the new text, ScanOCR places the GTK caret at zero, calls
+`grab_focus()`, and schedules the signal with `GLib.idle_add()`. It does not
+inspect or wait for AT-SPI.
+
+The extension subscribes in `on_ready()` or `on_enabled()` and unsubscribes in
+`on_disabled()` and `on_shutdown()`. On `PageReady`, it checks Orca's read-only
+active window and current object, then verifies with standard AT-SPI that:
+
+- the application and active window are ScanOCR;
+- the current object descends from the active window;
+- the current object has the text role and `FOCUSED` state;
+- its AT-SPI caret offset is zero.
+
+If propagation is incomplete, the extension retries every 50 ms, at most 20
+times, using GLib timeouts. It never blocks Orca's main loop. Once verified, it
+executes the documented internal controller command:
+
+```python
+self.controller.execute_command_internal(
+    "SayAllPresenter",
+    "SayAll",
+    notify_user=False,
+)
+```
+
+This invokes Orca's native command without synthesizing a key or creating a
+second speech stream. If verification never succeeds, the extension does not
+start Say All.
+
+The extension does not manipulate Orca's focus or caret. Orca `main` explicitly
+describes stable extension navigation helpers as pending work, so GTK remains
+the sole authority for establishing application focus and caret position.
+
+Orca also exposes an `ExtensionSettings` instance as `self.settings`, backed by
+its profile-aware GSettings registry. The phase-one integration has no user
+setting, so it deliberately stores nothing; future extension preferences must
+use that API rather than inventing an application-side settings file.

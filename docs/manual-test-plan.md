@@ -1,0 +1,161 @@
+# Manual GTK, AT-SPI, and Orca test plan
+
+Passing unit tests is not sufficient to validate this phase. Perform these
+tests in a graphical GNOME session using the target Orca `main` build.
+
+## 1. Preparation
+
+Confirm the local version:
+
+```sh
+orca --version
+```
+
+Install and approve the extension from the repository root:
+
+```sh
+install -d ~/.local/share/orca/extensions/scanocr
+cp -a orca-extension/scanocr/. ~/.local/share/orca/extensions/scanocr/
+orca --approve-extension scanocr
+orca --replace
+```
+
+The recommended interactive alternative is `orca --setup`, followed by the
+**User Extensions** page, where the copied extension can be approved and
+enabled. If the package is edited after approval, copy it again and re-approve
+it because Orca validates its SHA-256 hash.
+
+Start ScanOCR in a second terminal:
+
+```sh
+nix-shell \
+  -p 'python3.withPackages (ps: [ ps.pygobject3 ])' gtk4 libadwaita \
+  --run 'python3 -m scanocr'
+```
+
+Expected initial state: an empty page list, an unavailable empty text view, and
+Scan as the first logical action.
+
+## 2. Optional D-Bus observation
+
+Before starting ScanOCR, monitor its signal in another terminal:
+
+```sh
+gdbus monitor --session \
+  --dest org.scanocr.ScanOCR \
+  --object-path /org/scanocr/ScanOCR/PageEvents
+```
+
+After ScanOCR starts, the exported interface can be inspected with:
+
+```sh
+gdbus introspect --session \
+  --dest org.scanocr.ScanOCR \
+  --object-path /org/scanocr/ScanOCR/PageEvents
+```
+
+Each successful fake scan must produce exactly one `PageReady('fake-page-N')`
+signal. ScanOCR must still work normally if Orca is stopped or the extension is
+disabled.
+
+## 3. Accerciser observation
+
+Run:
+
+```sh
+accerciser
+```
+
+Select the `ScanOCR` application after creating two pages. Verify:
+
+- the application name is `ScanOCR` and the window name is `ScanOCR`;
+- the page container has the list role and the name `Pages`;
+- rows have the list-item role;
+- row names are `Page 1 of 2` and `Page 2 of 2` in the untranslated UI;
+- the current row exposes the selected state;
+- the row description reports its orientation;
+- the editor has the text role and the name `OCR text for the selected page`;
+- after a scan, the editor exposes `FOCUSED` and caret offset 0.
+
+Initial observation showed that GTK 4.22 exposed the visible row labels as
+children but left each `GtkListBoxRow` name empty. ScanOCR therefore sets the
+row's accessible label and orientation description explicitly. Selection
+continues to use GTK's native selected state; the word “selected” is not baked
+into the label, avoiding duplicate Orca output.
+
+## 4. New page and Say All
+
+1. In ScanOCR, press Alt+S.
+2. Confirm that a new page is appended and selected.
+3. Confirm that focus moves to the OCR text and the caret starts at offset 0.
+4. Confirm that Orca automatically begins native Say All once, without first
+   speaking a duplicate application-generated message.
+5. During the second paragraph, press a normal text-navigation key such as
+   Right Arrow.
+6. Confirm that Say All stops, focus remains in the text view, and subsequent
+   character, word, and line navigation starts from a coherent caret position.
+
+Repeat Alt+S five times in total. The five pages must contain different fixture
+texts; a sixth scan may cycle back to the first text but receives a new ID.
+
+## 5. List and text navigation
+
+1. From the text view, press F6.
+2. Confirm that focus lands directly on the selected page row.
+3. Use Up and Down to change pages.
+4. Confirm that selection and displayed text change while focus stays in the
+   list.
+5. Press Enter and confirm that focus moves to the selected page's text.
+6. Press F6 again and confirm direct return to the corresponding row.
+7. Repeat the cycle several times and confirm there is no focus trap.
+
+## 6. Edited text and caret restoration
+
+1. Select Page 2 and press Enter.
+2. Make a distinctive correction in its OCR text.
+3. Move the caret to the middle of a later paragraph and note the approximate
+   word.
+4. Press F6, select Page 3, and press Enter.
+5. Return through F6 to Page 2 and press Enter.
+6. Confirm that the correction is intact and the caret returns to the saved
+   position.
+7. Press Alt+S and confirm that a genuinely new page always starts at offset 0,
+   independently of the caret remembered for older pages.
+
+## 7. Reordering and rotation
+
+1. Focus Page 3 in the list.
+2. Press Alt+Up.
+3. Confirm that it becomes Page 2, stays selected, and keeps keyboard focus.
+4. Confirm that Orca presents or can query the new `Page 2 of N` position.
+5. Press Alt+Left, then Alt+Right.
+6. Confirm that the selected page remains focused and its accessible
+   orientation description changes to 270 degrees and then 0 degrees.
+7. At the first and last positions, confirm unavailable move actions are
+   disabled and do not produce inconsistent selection.
+
+## 8. Deletion and clearing
+
+Test each case separately:
+
+1. Focus an intermediate row and press Delete. Its successor must become
+   selected and focused.
+2. Focus the last row and press Delete. The new last row must become selected
+   and focused.
+3. Delete the only row. The document and editor must become empty and focus
+   must move to Scan.
+4. From the secondary menu, invoke **Remove Last Page**. With remaining pages,
+   a valid selected row must receive focus; with no pages, Scan must receive it.
+5. Invoke **Clear Document…**, choose Cancel, and confirm nothing changes.
+6. Invoke it again, choose Clear, and confirm the list and editor are empty and
+   focus is on Scan.
+
+At no point should Orca retain focus on a removed `GtkListBoxRow`, announce an
+impossible position, or leave text from a page that no longer exists.
+
+## 9. Failure-path check
+
+Temporarily disable the ScanOCR extension from Orca Preferences and scan again.
+The page must still be created, selected, editable, and keyboard accessible;
+only automatic Say All should be absent. Re-enable the extension and confirm a
+subsequent scan restores automatic Say All.
