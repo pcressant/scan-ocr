@@ -2,23 +2,55 @@
   "nodes": {
     "nixpkgs": {
       "locked": {
-        "lastModified": 1789149629,
-        "narHash": "sha256-H6GwaZzZf+4npqv0tph94w9tZddSjFjmQrVsW0z78uk=",
+        "lastModified": 1789114715,
+        "narHash": "sha256-ugpsyk3NM2s87vXfUiIIiibbJ4Pp0JPS5p/3mfs+q+c=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "eaad089433ca2bb662274377d33df3d0e51ef28b",
+        "rev": "21a67dc470149f337cecafbe965d8d252a390518",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-unstable",
+        "ref": "nixos-26.05",
         "repo": "nixpkgs",
         "type": "github"
       }
     },
+    "orca-main": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1789229168,
+        "narHash": "sha256-AIZmYXq9/ByVZZdOhWFhwi3iUy7u6l5vcd3j0b8JRw4=",
+        "ref": "main",
+        "rev": "de99ae922893a10caadfac1db0bf4b67af3bb16d",
+        "revCount": 13954,
+        "type": "git",
+        "url": "https://gitlab.gnome.org/GNOME/orca.git"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "https://gitlab.gnome.org/GNOME/orca.git"
+      }
+    },
+    "orca-overlays": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1789289809,
+        "narHash": "sha256-niQsv5Nikkbb0VQNAotwSe5x0hoxdW6h6lXTx829gj0=",
+        "path": "/path/to/nixos/overlays",
+        "type": "path"
+      },
+      "original": {
+        "path": "/path/to/nixos/overlays",
+        "type": "path"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "orca-main": "orca-main",
+        "orca-overlays": "orca-overlays"
       }
     }
   },

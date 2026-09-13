@@ -18,13 +18,31 @@ The prototype validates:
 From the repository root:
 
 ```sh
-nix-shell \
-  -p 'python3.withPackages (ps: [ ps.pygobject3 ])' gtk4 libadwaita \
-  --run 'python3 -m scanocr'
+nix develop
+python3 -m scanocr
 ```
 
-This development command does not modify the NixOS, Home Manager, or flake
-configuration.
+Run the application directly from the flake, using either equivalent command:
+
+```sh
+nix run .
+nix run .#scanocr
+```
+
+The classic non-flake development environment is also available:
+
+```sh
+nix-shell
+python3 -m scanocr
+```
+
+These environments are local to the repository. They do not modify NixOS,
+Home Manager, or any system flake configuration.
+
+Both development shells import the existing Orca overlay from
+`/path/to/nixos/overlays` (resolved by Nix to its real path) and use the
+Orca `main` revision pinned in `flake.lock`. The overlay is read only; this
+project never edits the NixOS repository.
 
 Run the model tests independently of GTK:
 
@@ -65,3 +83,8 @@ are English. `po/POTFILES.in` covers the application; the package extension has
 its own extraction files under `orca-extension/scanocr/po/` because Orca loads
 extension catalogs from inside that package.
 
+The future interface-language preference maps **System Default** to the process
+locale, **English** to the source language, and lists only languages having an
+installed `locale/<language>/LC_MESSAGES/scanocr.mo` catalog. Missing catalogs
+fall back safely to English. This interface preference is independent from any
+future OCR-language preference.
