@@ -56,6 +56,14 @@ The optional package extension is in `orca-extension/scanocr/`. Install and
 approve it for the current user with:
 
 ```sh
+./scripts/install-orca-extension.sh
+orca --replace
+```
+
+The script replaces the existing ScanOCR extension copy, removes Python cache
+files, and runs Orca's approval command. The equivalent manual commands are:
+
+```sh
 install -d ~/.local/share/orca/extensions/scanocr
 cp -a orca-extension/scanocr/. ~/.local/share/orca/extensions/scanocr/
 orca --approve-extension scanocr
