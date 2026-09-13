@@ -1,6 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: scanocr 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-13 17:52+0200\n"
 "PO-Revision-Date: 2026-09-13 16:30+0200\n"
 "Last-Translator: ScanOCR contributors\n"
 "Language-Team: French\n"
@@ -10,89 +12,329 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: scanocr/app.py:61
 msgid "Pages"
 msgstr "Pages"
 
+#: scanocr/app.py:64
 msgid "No scanned pages"
 msgstr "Aucune page numérisée"
 
+#: scanocr/app.py:87
 msgid "OCR text for the selected page"
 msgstr "Texte OCR de la page sélectionnée"
 
+#: scanocr/app.py:108 scanocr/app.py:226
 msgid "Scan"
 msgstr "Numériser"
 
-msgid "Add a test page (Alt+S)"
-msgstr "Ajouter une page de test (Alt+S)"
+#: scanocr/app.py:110 scanocr/app.py:228
+msgid "Scan a page (Alt+S)"
+msgstr "Numériser une page (Alt+S)"
 
+#: scanocr/app.py:114
 msgid "Move Page Up"
 msgstr "Remonter la page"
 
+#: scanocr/app.py:115
 msgid "Move Page Down"
 msgstr "Descendre la page"
 
+#: scanocr/app.py:116
 msgid "Rotate Left"
 msgstr "Pivoter vers la gauche"
 
+#: scanocr/app.py:117
 msgid "Rotate Right"
 msgstr "Pivoter vers la droite"
 
+#: scanocr/app.py:118
 msgid "Remove Selected Page"
 msgstr "Supprimer la page sélectionnée"
 
+#: scanocr/app.py:121
 msgid "Remove Last Page"
 msgstr "Supprimer la dernière page"
 
+#: scanocr/app.py:122
 msgid "Clear Document…"
 msgstr "Effacer le document…"
 
+#: scanocr/app.py:125 scanocr/app.py:624
 msgid "Preferences"
 msgstr "Paramètres"
 
+#: scanocr/app.py:126 scanocr/app.py:889
 msgid "Keyboard Shortcuts"
 msgstr "Raccourcis clavier"
 
+#: scanocr/app.py:127 scanocr/app.py:958
 msgid "Quit"
 msgstr "Quitter"
 
+#: scanocr/app.py:136
 msgid "Main Menu"
 msgstr "Menu principal"
 
-#, python-brace-format
-msgid "Page {page_id} was not announced because its editor focus or caret could not be initialized."
-msgstr "La page {page_id} n’a pas été annoncée, car le focus de l’éditeur ou le caret n’a pas pu être initialisé."
+#: scanocr/app.py:226
+msgid "Scanning…"
+msgstr "Numérisation…"
 
-msgid "Clear Document?"
-msgstr "Effacer le document ?"
+#: scanocr/app.py:228
+msgid "Scanning and recognizing the page"
+msgstr "Numérisation et reconnaissance de la page"
 
-msgid "This will permanently remove all pages and their edited text."
-msgstr "Cette opération supprimera définitivement toutes les pages et leur texte modifié."
+#: scanocr/app.py:235
+msgid "Select a Scanner"
+msgstr "Sélectionner un scanner"
 
+#: scanocr/app.py:237
+msgid ""
+"The preferred scanner is unavailable. Select a scanner for this session."
+msgstr ""
+"Le scanner préféré n’est pas disponible. Sélectionnez un scanner pour cette "
+"session."
+
+#: scanocr/app.py:239 scanocr/app.py:508
 msgid "Cancel"
 msgstr "Annuler"
 
+#: scanocr/app.py:256
+msgid "acquisition"
+msgstr "acquisition"
+
+#: scanocr/app.py:257
+msgid "image orientation"
+msgstr "orientation de l’image"
+
+#: scanocr/app.py:258
+msgid "preprocessing"
+msgstr "prétraitement"
+
+#: scanocr/app.py:259 scanocr/app.py:658
+msgid "OCR"
+msgstr "OCR"
+
+#: scanocr/app.py:260
+msgid "scan processing"
+msgstr "traitement de la numérisation"
+
+#: scanocr/app.py:263
+msgid "Scan Failed"
+msgstr "Échec de la numérisation"
+
+#: scanocr/app.py:265
+#, python-brace-format
+msgid "The {stage} step failed: {detail}"
+msgstr "Échec de l’étape {stage} : {detail}"
+
+#: scanocr/app.py:270 scanocr/app.py:901
+msgid "Close"
+msgstr "Fermer"
+
+#: scanocr/app.py:320
+#, python-brace-format
+msgid ""
+"Page {page_id} was not announced because its editor focus or caret could not "
+"be initialized."
+msgstr ""
+"La page {page_id} n’a pas été annoncée, car le focus de l’éditeur ou le "
+"caret n’a pas pu être initialisé."
+
+#: scanocr/app.py:506
+msgid "Clear Document?"
+msgstr "Effacer le document ?"
+
+#: scanocr/app.py:507
+msgid "This will permanently remove all pages and their edited text."
+msgstr ""
+"Cette opération supprimera définitivement toutes les pages et leur texte "
+"modifié."
+
+#: scanocr/app.py:509
 msgid "Clear"
 msgstr "Effacer"
 
+#: scanocr/app.py:555
 #, python-brace-format
 msgid "Page {position} of {total}"
 msgstr "Page {position} sur {total}"
 
+#: scanocr/app.py:559
 #, python-brace-format
 msgid "Orientation: {degrees} degrees"
 msgstr "Orientation : {degrees} degrés"
 
+#: scanocr/app.py:600 scanocr/app.py:605
+msgid "English"
+msgstr "Anglais"
+
+#: scanocr/app.py:601 scanocr/app.py:606
+msgid "French"
+msgstr "Français"
+
+#: scanocr/app.py:602 scanocr/app.py:607
+msgid "German"
+msgstr "Allemand"
+
+#: scanocr/app.py:603 scanocr/app.py:608
+msgid "Spanish"
+msgstr "Espagnol"
+
+#: scanocr/app.py:604 scanocr/app.py:609
+msgid "Italian"
+msgstr "Italien"
+
+#: scanocr/app.py:633 scanocr/app.py:636
+msgid "Scanner"
+msgstr "Scanner"
+
+#: scanocr/app.py:637
+msgid "Discovering scanners…"
+msgstr "Recherche des scanners…"
+
+#: scanocr/app.py:643
+msgid "Resolution"
+msgstr "Résolution"
+
+#: scanocr/app.py:650
+msgid "Mode"
+msgstr "Mode"
+
+#: scanocr/app.py:660
+msgid "OCR Language"
+msgstr "Langue de l’OCR"
+
+#: scanocr/app.py:671
+msgid "Preprocessing"
+msgstr "Prétraitement"
+
+#: scanocr/app.py:680
+msgid "Automatic Orientation"
+msgstr "Orientation automatique"
+
+#: scanocr/app.py:692
+msgid "Interface"
+msgstr "Interface"
+
+#: scanocr/app.py:694
+msgid "Interface Language"
+msgstr "Langue de l’interface"
+
+#: scanocr/app.py:695
+msgid "Applied after restarting ScanOCR"
+msgstr "Appliquée après le redémarrage de ScanOCR"
+
+#: scanocr/app.py:700
+msgid "System Default"
+msgstr "Valeur par défaut du système"
+
+#: scanocr/app.py:728
+#, python-brace-format
+msgid "Scanner discovery failed: {detail}"
+msgstr "Échec de la recherche des scanners : {detail}"
+
+#: scanocr/app.py:732
+msgid "No scanners were found by SANE"
+msgstr "SANE n’a trouvé aucun scanner"
+
+#: scanocr/app.py:735
+msgid "No preferred scanner"
+msgstr "Aucun scanner préféré"
+
+#: scanocr/app.py:740
+#, python-brace-format
+msgid "Unavailable scanner: {device}"
+msgstr "Scanner indisponible : {device}"
+
+#: scanocr/app.py:783
+#, python-brace-format
+msgid "{resolution} dpi"
+msgstr "{resolution} ppp"
+
+#: scanocr/app.py:795
+msgid "Color"
+msgstr "Couleur"
+
+#: scanocr/app.py:796 scanocr/app.py:797
+msgid "Gray"
+msgstr "Niveaux de gris"
+
+#: scanocr/app.py:798 scanocr/app.py:799
+msgid "Black and White"
+msgstr "Noir et blanc"
+
+#: scanocr/app.py:850
 msgid "ScanOCR requires a D-Bus session connection"
 msgstr "ScanOCR nécessite une connexion à la session D-Bus"
 
+#: scanocr/app.py:892
+msgid ""
+"Scan: Alt+S\n"
+"Switch between pages and text: F6\n"
+"Open selected page: Enter\n"
+"Move page: Alt+Up / Alt+Down\n"
+"Rotate page: Alt+Left / Alt+Right\n"
+"Remove selected page: Delete\n"
+"Quit: Ctrl+Q"
+msgstr ""
+"Numériser : Alt+S\n"
+"Basculer entre les pages et le texte : F6\n"
+"Ouvrir la page sélectionnée : Entrée\n"
+"Déplacer la page : Alt+Haut / Alt+Bas\n"
+"Pivoter la page : Alt+Gauche / Alt+Droite\n"
+"Supprimer la page sélectionnée : Suppr\n"
+"Quitter : Ctrl+Q"
+
+#: scanocr/app.py:915
+msgid "Application startup was not initialized"
+msgstr "Le démarrage de l’application n’a pas été initialisé"
+
+#: scanocr/app.py:922
 msgid "The PageReady interface was not initialized"
 msgstr "L’interface PageReady n’a pas été initialisée"
 
-msgid "Interface language: System Default. English is used when a translation is unavailable. The OCR language is a separate setting."
-msgstr "Langue de l’interface : valeur par défaut du système. L’anglais est utilisé lorsqu’une traduction n’est pas disponible. La langue de l’OCR est un paramètre distinct."
+#: scanocr/app.py:941
+#, python-brace-format
+msgid "• {component} was not found"
+msgstr "• {component} est introuvable"
 
-msgid "Close"
-msgstr "Fermer"
+#: scanocr/app.py:943
+msgid "• Tesseract language \"eng\" is not installed"
+msgstr "• La langue Tesseract « eng » n’est pas installée"
 
-msgid "Scan: Alt+S\nSwitch between pages and text: F6\nOpen selected page: Enter\nMove page: Alt+Up / Alt+Down\nRotate page: Alt+Left / Alt+Right\nRemove selected page: Delete\nQuit: Ctrl+Q"
-msgstr "Numériser : Alt+S\nBasculer entre les pages et le texte : F6\nOuvrir la page sélectionnée : Entrée\nDéplacer la page : Alt+Haut / Alt+Bas\nPivoter la page : Alt+Gauche / Alt+Droite\nSupprimer la page sélectionnée : Suppr\nQuitter : Ctrl+Q"
+#: scanocr/app.py:945
+msgid "• Tesseract languages could not be queried"
+msgstr "• Impossible d’interroger les langues Tesseract"
+
+#: scanocr/app.py:948
+#, python-brace-format
+msgid "• {component} could not be invoked"
+msgstr "• Impossible d’exécuter {component}"
+
+#: scanocr/app.py:951
+msgid "ScanOCR Cannot Start"
+msgstr "ScanOCR ne peut pas démarrer"
+
+#: scanocr/app.py:954
+#, python-brace-format
+msgid ""
+"ScanOCR cannot start because required components are missing:\n"
+"\n"
+"{problems}\n"
+"\n"
+"Install the missing components and restart ScanOCR."
+msgstr ""
+"ScanOCR ne peut pas démarrer, car des composants requis sont manquants :\n"
+"\n"
+"{problems}\n"
+"\n"
+"Installez les composants manquants et redémarrez ScanOCR."
+
+#~ msgid ""
+#~ "Interface language: System Default. English is used when a translation is "
+#~ "unavailable. The OCR language is a separate setting."
+#~ msgstr ""
+#~ "Langue de l’interface : valeur par défaut du système. L’anglais est "
+#~ "utilisé lorsqu’une traduction n’est pas disponible. La langue de l’OCR "
+#~ "est un paramètre distinct."

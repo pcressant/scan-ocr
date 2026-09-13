@@ -1,4 +1,4 @@
-"""Orca integration for the ScanOCR phase-one prototype."""
+"""Optional Orca integration for ScanOCR."""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ class ScanOCRIntegration(Extension):
     """Starts native Orca Say All after verifying a new ScanOCR page."""
 
     GROUP_LABEL = _("ScanOCR Integration")
-    DESCRIPTION = _("Reads a newly scanned ScanOCR test page with Orca Say All.")
-    VERSION = "0.1"
+    DESCRIPTION = _("Reads a newly scanned ScanOCR page with Orca Say All.")
+    VERSION = "0.2"
 
     def __init__(self) -> None:
         self._bus: Gio.DBusConnection | None = None

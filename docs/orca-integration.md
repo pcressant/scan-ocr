@@ -24,7 +24,8 @@ interface: org.scanocr.ScanOCR.PageEvents
 signal:    PageReady(s page_id)
 ```
 
-After loading the new text, ScanOCR calls `grab_focus()`. On the following GTK
+After the asynchronous real scan/OCR pipeline loads the new text, ScanOCR calls
+`grab_focus()`. On the following GTK
 idle it forces the buffer caret to zero, then starts short asynchronous GLib
 retries to confirm that the editor still has GTK focus and offset zero before
 emitting the signal. These retries are bounded to one second. It does not

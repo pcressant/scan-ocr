@@ -1,17 +1,51 @@
 # ScanOCR
 
-ScanOCR is a phase-one accessibility prototype for a small GNOME scanning and
-OCR application. Scanning and OCR are deliberately represented by five varied
-text fixtures. There is no SANE, Tesseract, unpaper, CUPS, PDF, printing, or
-export integration.
+ScanOCR is a small accessible GNOME application which acquires one flatbed page
+through SANE, detects its orientation, preprocesses it, and recognizes its text.
+It deliberately does not implement ADF, duplex, PDF import, or printing yet.
 
-The prototype validates:
+The application preserves the phase-one accessibility design:
 
 - a GTK- and Orca-independent `Document`/`Page` model;
 - a GTK4/libadwaita list/detail interface;
 - keyboard operation, focus, editable text, and caret restoration;
 - AT-SPI exposure through standard GTK widgets;
 - an optional Orca `main` user extension which starts native Say All.
+
+## Runtime pipeline and dependencies
+
+The normal Scan action discovers devices with `scanimage`, uses the configured
+scanner when it is present, and otherwise uses the sole available scanner for
+that session. If several scanners are available and the preferred scanner is
+absent, ScanOCR asks which one to use. No hardware identifier is built in.
+
+Each acquired PNM is retained unchanged for the lifetime of its `Page`. A
+separate working copy is rotated according to Tesseract OSD, optionally passed
+through `unpaper`, and finally recognized by Tesseract. Unreliable orientation
+detection falls back to 0 degrees and processing continues. Manual rotation
+changes the page's single `orientation` property directly.
+
+Every launch checks all mandatory runtime capabilities before presenting the
+normal window:
+
+- `scanimage` from SANE;
+- `tesseract` and its `eng` language data;
+- `unpaper`.
+
+All missing or unusable capabilities are reported together. The CUPS `lp`
+client is optional and its absence does not prevent scanning or OCR. The old
+`FakeScanner` remains a deterministic test/development fixture but is not used
+by the normal Scan action.
+
+Preferences are persisted with GSettings. Scanner resolution and mode choices
+are derived from the selected device where SANE exposes them. OCR language,
+preprocessing, automatic orientation, and interface language are independent.
+The OCR language falls back only to mandatory `eng`; interface catalogs fall
+back to complete English source strings.
+
+ScanOCR does not contain NixOS-specific runtime code. External tools are
+discovered through the execution environment/PATH. Distribution-specific
+dependency wiring belongs to packaging.
 
 ## Run in the local Nix environment
 
@@ -44,11 +78,19 @@ Both development shells import the existing Orca overlay from
 Orca `main` revision pinned in `flake.lock`. The overlay is read only; this
 project never edits the NixOS repository.
 
+The flake provides SANE, `unpaper`, and Tesseract data for `eng`, `fra`, and
+OSD. It also compiles and exposes the GSettings schema and gettext catalogs.
+
 Run the model tests independently of GTK:
 
 ```sh
 python3 -m unittest -v
 ```
+
+On Arch Linux, the eventual package must provide Python, PyGObject, GTK4,
+libadwaita, SANE (`scanimage`), Tesseract with English trained data, `unpaper`,
+GLib/GSettings, and gettext catalogs. Package names belong in the PKGBUILD;
+application code checks capabilities, never distribution package names.
 
 ## Orca extension
 
@@ -92,8 +134,8 @@ application; the package extension has its own extraction files under
 `orca-extension/scanocr/po/` because Orca loads extension catalogs from inside
 that package. Nix compiles the application catalog automatically.
 
-The future interface-language preference maps **System Default** to the process
+The interface-language preference maps **System Default** to the process
 locale, **English** to the source language, and lists only languages having an
 installed `locale/<language>/LC_MESSAGES/scanocr.mo` catalog. Missing catalogs
-fall back safely to English. This interface preference is independent from any
-future OCR-language preference.
+fall back safely to English. This interface preference is independent from the
+OCR-language preference.

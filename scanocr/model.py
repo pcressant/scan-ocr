@@ -12,6 +12,7 @@ class Page:
     id: str
     image_fixture: str | None
     text: str
+    original_image_path: str | None = None
     orientation: int = 0
     caret_offset: int = 0
 
@@ -100,4 +101,3 @@ class Document:
             return False
         self.selected_page.rotate_right()
         return True
-

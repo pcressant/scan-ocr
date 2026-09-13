@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import Future, ThreadPoolExecutor
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -9,10 +10,17 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import APPLICATION_ID, APPLICATION_NAME
-from .fake_scanner import FakeScanner
-from .i18n import _
+from .dependencies import (
+    DependencyProblem,
+    RuntimeCapabilities,
+    check_runtime_dependencies,
+)
+from .i18n import _, available_interface_languages, set_interface_language
 from .model import Document, Page
 from .page_ready import PageReadyEmitter
+from .pipeline import PipelineError, ScannerSelectionRequired, ScanOptions, ScanPipeline
+from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
+from .settings import AppSettings, effective_interface_language
 
 _NEW_PAGE_READY_ATTEMPTS = 40
 _NEW_PAGE_READY_RETRY_MS = 25
@@ -25,6 +33,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self,
         application: Adw.Application,
         page_ready: PageReadyEmitter,
+        settings: AppSettings,
+        capabilities: RuntimeCapabilities,
+        executor: ThreadPoolExecutor,
     ) -> None:
         super().__init__()
         self.set_application(application)
@@ -32,8 +43,13 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.set_default_size(900, 620)
 
         self.document = Document()
-        self.scanner = FakeScanner()
         self.page_ready = page_ready
+        self.settings = settings
+        self.capabilities = capabilities
+        self.executor = executor
+        self.pipeline = ScanPipeline()
+        self._session_device = ""
+        self._scan_in_progress = False
         self._updating_page_list = False
         self._loading_text = False
 
@@ -90,8 +106,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         self.scan_button = Gtk.Button()
         self.scan_button.set_label(_("Scan"))
-        self.scan_button.set_action_name("win.fake-scan")
-        self.scan_button.set_tooltip_text(_("Add a test page (Alt+S)"))
+        self.scan_button.set_action_name("win.scan")
+        self.scan_button.set_tooltip_text(_("Scan a page (Alt+S)"))
         header.pack_start(self.scan_button)
 
         page_menu = Gio.Menu()
@@ -126,7 +142,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.set_content(toolbar_view)
 
         self._actions: dict[str, Gio.SimpleAction] = {}
-        self._add_action("fake-scan", self._on_fake_scan)
+        self._add_action("scan", self._on_scan)
         self._add_action("switch-pane", self._on_switch_pane)
         self._add_action("move-up", self._on_move_up)
         self._add_action("move-down", self._on_move_down)
@@ -155,8 +171,42 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.add_action(action)
         self._actions[name] = action
 
-    def _on_fake_scan(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
-        page = self.scanner.scan()
+    def _on_scan(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
+        if self._scan_in_progress:
+            return
+        options = ScanOptions(
+            preferred_device=self.settings.scanner_device,
+            resolution=self.settings.scan_resolution,
+            mode=self.settings.scan_mode,
+            ocr_language=self.settings.effective_ocr_language(
+                self.capabilities.tesseract_languages
+            ),
+            preprocess=self.settings.preprocess,
+            auto_orientation=self.settings.auto_orientation,
+        )
+        self._start_scan(options)
+
+    def _start_scan(self, options: ScanOptions) -> None:
+        self._set_scan_busy(True)
+        future = self.executor.submit(self.pipeline.scan, options, self._session_device)
+        future.add_done_callback(
+            lambda completed: GLib.idle_add(self._on_scan_finished, completed, options)
+        )
+
+    def _on_scan_finished(self, future: Future[Page], options: ScanOptions) -> bool:
+        self._set_scan_busy(False)
+        try:
+            page = future.result()
+        except ScannerSelectionRequired as error:
+            self._ask_for_scanner(error.devices, options)
+            return GLib.SOURCE_REMOVE
+        except PipelineError as error:
+            self._show_pipeline_error(error)
+            return GLib.SOURCE_REMOVE
+        except Exception as error:
+            self._show_pipeline_error(PipelineError("scan", str(error)))
+            return GLib.SOURCE_REMOVE
+
         self.document.add_page(page)
         self._rebuild_page_list()
         self._show_page(page)
@@ -168,6 +218,59 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             _NEW_PAGE_READY_ATTEMPTS,
         )
         self._update_action_states()
+        return GLib.SOURCE_REMOVE
+
+    def _set_scan_busy(self, busy: bool) -> None:
+        self._scan_in_progress = busy
+        self._actions["scan"].set_enabled(not busy)
+        self.scan_button.set_label(_("Scanning…") if busy else _("Scan"))
+        self.scan_button.set_tooltip_text(
+            _("Scanning and recognizing the page") if busy else _("Scan a page (Alt+S)")
+        )
+
+    def _ask_for_scanner(
+        self, devices: tuple[ScannerDevice, ...], options: ScanOptions
+    ) -> None:
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("Select a Scanner"))
+        dialog.set_body(
+            _("The preferred scanner is unavailable. Select a scanner for this session.")
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        for index, device in enumerate(devices):
+            dialog.add_response(f"scanner-{index}", device.name)
+        dialog.set_close_response("cancel")
+
+        def selected(_dialog: Adw.AlertDialog, response: str) -> None:
+            if not response.startswith("scanner-"):
+                return
+            index = int(response.removeprefix("scanner-"))
+            self._session_device = devices[index].device_id
+            self._start_scan(options)
+
+        dialog.connect("response", selected)
+        dialog.present(self)
+
+    def _show_pipeline_error(self, error: PipelineError) -> None:
+        stage_names = {
+            "acquisition": _("acquisition"),
+            "orientation": _("image orientation"),
+            "preprocessing": _("preprocessing"),
+            "ocr": _("OCR"),
+            "scan": _("scan processing"),
+        }
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("Scan Failed"))
+        dialog.set_body(
+            _("The {stage} step failed: {detail}").format(
+                stage=stage_names.get(error.stage, error.stage),
+                detail=error.detail,
+            )
+        )
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present(self)
 
     def _reset_new_page_caret(self, page_id: str, attempts: int) -> bool:
         """Force a new page to offset zero after GTK has applied focus."""
@@ -493,20 +596,261 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._updating_page_list = False
 
 
+def _language_name(code: str) -> str:
+    names = {
+        "eng": _("English"),
+        "fra": _("French"),
+        "deu": _("German"),
+        "spa": _("Spanish"),
+        "ita": _("Italian"),
+        "en": _("English"),
+        "fr": _("French"),
+        "de": _("German"),
+        "es": _("Spanish"),
+        "it": _("Italian"),
+    }
+    return names.get(code, code)
+
+
+class PreferencesDialog(Adw.PreferencesDialog):
+    """Small preferences surface backed directly by GSettings."""
+
+    def __init__(
+        self,
+        settings: AppSettings,
+        capabilities: RuntimeCapabilities,
+        executor: ThreadPoolExecutor,
+    ) -> None:
+        super().__init__()
+        self.set_title(_("Preferences"))
+        self.settings = settings
+        self.executor = executor
+        self._scanner_devices: tuple[ScannerDevice, ...] = ()
+        self._scanner_values: tuple[str, ...] = ("",)
+        self._updating_scanner = False
+
+        page = Adw.PreferencesPage()
+        scanner_group = Adw.PreferencesGroup()
+        scanner_group.set_title(_("Scanner"))
+
+        self.scanner_row = Adw.ComboRow()
+        self.scanner_row.set_title(_("Scanner"))
+        self.scanner_row.set_model(Gtk.StringList.new([_("Discovering scanners…")]))
+        self.scanner_row.set_sensitive(False)
+        self.scanner_row.connect("notify::selected", self._on_scanner_selected)
+        scanner_group.add(self.scanner_row)
+
+        self.resolution_row = Adw.ComboRow()
+        self.resolution_row.set_title(_("Resolution"))
+        self._resolution_values: tuple[int, ...] = (settings.scan_resolution,)
+        self._set_resolution_values(self._resolution_values)
+        self.resolution_row.connect("notify::selected", self._on_resolution_selected)
+        scanner_group.add(self.resolution_row)
+
+        self.mode_row = Adw.ComboRow()
+        self.mode_row.set_title(_("Mode"))
+        self._mode_values: tuple[str, ...] = (settings.scan_mode,)
+        self._set_mode_values(self._mode_values)
+        self.mode_row.connect("notify::selected", self._on_mode_selected)
+        scanner_group.add(self.mode_row)
+        page.add(scanner_group)
+
+        ocr_group = Adw.PreferencesGroup()
+        ocr_group.set_title(_("OCR"))
+        self.ocr_row = Adw.ComboRow()
+        self.ocr_row.set_title(_("OCR Language"))
+        self._ocr_languages = capabilities.tesseract_languages
+        self.ocr_row.set_model(
+            Gtk.StringList.new([_language_name(code) for code in self._ocr_languages])
+        )
+        effective_ocr = settings.effective_ocr_language(self._ocr_languages)
+        self.ocr_row.set_selected(self._ocr_languages.index(effective_ocr))
+        self.ocr_row.connect("notify::selected", self._on_ocr_selected)
+        ocr_group.add(self.ocr_row)
+
+        preprocess = Adw.SwitchRow()
+        preprocess.set_title(_("Preprocessing"))
+        preprocess.set_active(settings.preprocess)
+        preprocess.connect(
+            "notify::active",
+            lambda row, _property: setattr(settings, "preprocess", row.get_active()),
+        )
+        ocr_group.add(preprocess)
+
+        auto_orientation = Adw.SwitchRow()
+        auto_orientation.set_title(_("Automatic Orientation"))
+        auto_orientation.set_active(settings.auto_orientation)
+        auto_orientation.connect(
+            "notify::active",
+            lambda row, _property: setattr(
+                settings, "auto_orientation", row.get_active()
+            ),
+        )
+        ocr_group.add(auto_orientation)
+        page.add(ocr_group)
+
+        interface_group = Adw.PreferencesGroup()
+        interface_group.set_title(_("Interface"))
+        interface_row = Adw.ComboRow()
+        interface_row.set_title(_("Interface Language"))
+        interface_row.set_subtitle(_("Applied after restarting ScanOCR"))
+        self._interface_languages = ("", *available_interface_languages())
+        interface_row.set_model(
+            Gtk.StringList.new(
+                [
+                    _("System Default") if not code else _language_name(code)
+                    for code in self._interface_languages
+                ]
+            )
+        )
+        configured_ui = settings.interface_language
+        selected_ui = (
+            self._interface_languages.index(configured_ui)
+            if configured_ui in self._interface_languages
+            else self._interface_languages.index("en")
+        )
+        interface_row.set_selected(selected_ui)
+        interface_row.connect("notify::selected", self._on_interface_selected)
+        interface_group.add(interface_row)
+        page.add(interface_group)
+
+        self.add(page)
+        future = executor.submit(discover_scanners)
+        future.add_done_callback(
+            lambda completed: GLib.idle_add(self._on_scanners_discovered, completed)
+        )
+
+    def _on_scanners_discovered(self, future: Future[tuple[ScannerDevice, ...]]) -> bool:
+        try:
+            devices = future.result()
+        except Exception as error:
+            devices = ()
+            self.scanner_row.set_subtitle(
+                _("Scanner discovery failed: {detail}").format(detail=str(error))
+            )
+        else:
+            self.scanner_row.set_subtitle(
+                "" if devices else _("No scanners were found by SANE")
+            )
+        self._scanner_devices = devices
+        labels = [_("No preferred scanner"), *(device.name for device in devices)]
+        values = ["", *(device.device_id for device in devices)]
+        preferred = self.settings.scanner_device
+        if preferred and preferred not in values:
+            values.append(preferred)
+            labels.append(_("Unavailable scanner: {device}").format(device=preferred))
+        self._scanner_values = tuple(values)
+        self._updating_scanner = True
+        self.scanner_row.set_model(Gtk.StringList.new(labels))
+        selected = values.index(preferred) if preferred in values else 0
+        self.scanner_row.set_selected(selected)
+        self.scanner_row.set_sensitive(True)
+        self._updating_scanner = False
+        if preferred and any(device.device_id == preferred for device in devices):
+            self._load_capabilities(preferred)
+        return GLib.SOURCE_REMOVE
+
+    def _on_scanner_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        if self._updating_scanner:
+            return
+        selected = row.get_selected()
+        if selected == Gtk.INVALID_LIST_POSITION:
+            return
+        device_id = self._scanner_values[selected]
+        self.settings.scanner_device = device_id
+        if any(device.device_id == device_id for device in self._scanner_devices):
+            self._load_capabilities(device_id)
+
+    def _load_capabilities(self, device_id: str) -> None:
+        future = self.executor.submit(scanner_capabilities, device_id)
+        future.add_done_callback(
+            lambda completed: GLib.idle_add(self._on_capabilities_loaded, completed)
+        )
+
+    def _on_capabilities_loaded(self, future: Future[ScannerCapabilities]) -> bool:
+        try:
+            capabilities = future.result()
+        except Exception:
+            return GLib.SOURCE_REMOVE
+        self._set_resolution_values(capabilities.resolutions)
+        self._set_mode_values(capabilities.modes)
+        return GLib.SOURCE_REMOVE
+
+    def _set_resolution_values(self, values: tuple[int, ...]) -> None:
+        current = self.settings.scan_resolution
+        self._resolution_values = values
+        self.resolution_row.set_model(
+            Gtk.StringList.new(
+                [_("{resolution} dpi").format(resolution=value) for value in values]
+            )
+        )
+        selected = values.index(current) if current in values else 0
+        self.resolution_row.set_selected(selected)
+        if current not in values:
+            self.settings.scan_resolution = values[selected]
+
+    def _set_mode_values(self, values: tuple[str, ...]) -> None:
+        current = self.settings.scan_mode
+        self._mode_values = values
+        labels = {
+            "Color": _("Color"),
+            "Gray": _("Gray"),
+            "Grayscale": _("Gray"),
+            "Lineart": _("Black and White"),
+            "Black & White": _("Black and White"),
+        }
+        self.mode_row.set_model(Gtk.StringList.new([labels.get(value, value) for value in values]))
+        selected = values.index(current) if current in values else 0
+        self.mode_row.set_selected(selected)
+        if current not in values:
+            self.settings.scan_mode = values[selected]
+
+    def _on_resolution_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        selected = row.get_selected()
+        if selected != Gtk.INVALID_LIST_POSITION and selected < len(self._resolution_values):
+            self.settings.scan_resolution = self._resolution_values[selected]
+
+    def _on_mode_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        selected = row.get_selected()
+        if selected != Gtk.INVALID_LIST_POSITION and selected < len(self._mode_values):
+            self.settings.scan_mode = self._mode_values[selected]
+
+    def _on_ocr_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        selected = row.get_selected()
+        if selected != Gtk.INVALID_LIST_POSITION:
+            self.settings.ocr_language = self._ocr_languages[selected]
+
+    def _on_interface_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        selected = row.get_selected()
+        if selected != Gtk.INVALID_LIST_POSITION:
+            self.settings.interface_language = self._interface_languages[selected]
+
+
 class ScanOCRApplication(Adw.Application):
     def __init__(self) -> None:
         super().__init__()
         self.set_application_id(APPLICATION_ID)
         self.page_ready: PageReadyEmitter | None = None
+        self.settings: AppSettings | None = None
+        self.capabilities: RuntimeCapabilities | None = None
+        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scanocr")
+        self._dependency_window: Adw.ApplicationWindow | None = None
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         GLib.set_application_name(APPLICATION_NAME)
+        self.settings = AppSettings()
+        language = effective_interface_language(
+            self.settings.interface_language,
+            available_interface_languages(),
+        )
+        set_interface_language(language)
+        self.capabilities = check_runtime_dependencies()
         connection = self.get_dbus_connection()
         if connection is None:
             raise RuntimeError(_("ScanOCR requires a D-Bus session connection"))
         self.page_ready = PageReadyEmitter(connection)
-        self.set_accels_for_action("win.fake-scan", ["<Alt>s"])
+        self.set_accels_for_action("win.scan", ["<Alt>s"])
         self.set_accels_for_action("win.switch-pane", ["F6"])
         self.set_accels_for_action("win.move-up", ["<Alt>Up"])
         self.set_accels_for_action("win.move-down", ["<Alt>Down"])
@@ -532,17 +876,9 @@ class ScanOCRApplication(Adw.Application):
         _action: Gio.SimpleAction,
         _parameter: GLib.Variant | None,
     ) -> None:
-        dialog = Adw.AlertDialog()
-        dialog.set_heading(_("Preferences"))
-        dialog.set_body(
-            _(
-                "Interface language: System Default. English is used when a "
-                "translation is unavailable. The OCR language is a separate setting."
-            )
-        )
-        dialog.add_response("close", _("Close"))
-        dialog.set_default_response("close")
-        dialog.set_close_response("close")
+        if self.settings is None or self.capabilities is None:
+            return
+        dialog = PreferencesDialog(self.settings, self.capabilities, self.executor)
         dialog.present(self.get_active_window())
 
     def _on_shortcuts(
@@ -576,14 +912,58 @@ class ScanOCRApplication(Adw.Application):
         self.quit()
 
     def do_activate(self) -> None:
+        if self.capabilities is None or self.settings is None:
+            raise RuntimeError(_("Application startup was not initialized"))
+        if not self.capabilities.ready:
+            self._show_dependency_error(self.capabilities.problems)
+            return
         window = self.get_active_window()
         if window is None:
             if self.page_ready is None:
                 raise RuntimeError(_("The PageReady interface was not initialized"))
-            window = ScanOCRWindow(self, self.page_ready)
+            window = ScanOCRWindow(
+                self,
+                self.page_ready,
+                self.settings,
+                self.capabilities,
+                self.executor,
+            )
         window.present()
 
+    def _show_dependency_error(self, problems: tuple[DependencyProblem, ...]) -> None:
+        if self._dependency_window is None:
+            self._dependency_window = Adw.ApplicationWindow(application=self)
+            self._dependency_window.set_title(APPLICATION_NAME)
+            self._dependency_window.set_default_size(600, 360)
+            self._dependency_window.present()
+        descriptions = []
+        for problem in problems:
+            if problem.reason == "not-found":
+                descriptions.append(_("• {component} was not found").format(component=problem.component))
+            elif problem.component == "eng":
+                descriptions.append(_('• Tesseract language "eng" is not installed'))
+            elif problem.component == "tesseract-languages":
+                descriptions.append(_("• Tesseract languages could not be queried"))
+            else:
+                descriptions.append(
+                    _("• {component} could not be invoked").format(component=problem.component)
+                )
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("ScanOCR Cannot Start"))
+        dialog.set_body(
+            _(
+                "ScanOCR cannot start because required components are missing:\n\n"
+                "{problems}\n\nInstall the missing components and restart ScanOCR."
+            ).format(problems="\n".join(descriptions))
+        )
+        dialog.add_response("quit", _("Quit"))
+        dialog.set_default_response("quit")
+        dialog.set_close_response("quit")
+        dialog.connect("response", lambda *_args: self.quit())
+        dialog.present(self._dependency_window)
+
     def do_shutdown(self) -> None:
+        self.executor.shutdown(wait=False, cancel_futures=True)
         if self.page_ready is not None:
             self.page_ready.close()
             self.page_ready = None

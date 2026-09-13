@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="scanocr">
+  <schema id="org.scanocr.ScanOCR" path="/org/scanocr/ScanOCR/">
+    <key name="interface-language" type="s">
+      <default>''</default>
+      <summary>Interface language</summary>
+      <description>An empty value follows the system language.</description>
+    </key>
+    <key name="scanner-device" type="s">
+      <default>''</default>
+      <summary>Preferred scanner device</summary>
+    </key>
+    <key name="scan-resolution" type="i">
+      <default>300</default>
+      <range min="1" max="9600"/>
+      <summary>Scan resolution in dots per inch</summary>
+    </key>
+    <key name="scan-mode" type="s">
+      <default>'Color'</default>
+      <summary>SANE scan mode</summary>
+    </key>
+    <key name="ocr-language" type="s">
+      <default>'eng'</default>
+      <summary>Tesseract OCR language</summary>
+    </key>
+    <key name="preprocess" type="b">
+      <default>true</default>
+      <summary>Preprocess scans with unpaper</summary>
+    </key>
+    <key name="auto-orientation" type="b">
+      <default>true</default>
+      <summary>Detect page orientation automatically</summary>
+    </key>
+  </schema>
+</schemalist>

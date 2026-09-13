@@ -1,6 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: scanocr-orca 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-13 17:44+0200\n"
 "PO-Revision-Date: 2026-09-13 16:30+0200\n"
 "Last-Translator: ScanOCR contributors\n"
 "Language-Team: French\n"
@@ -10,12 +12,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: orca-extension/scanocr/__init__.py:28
 msgid "ScanOCR Integration"
 msgstr "Intégration de ScanOCR"
 
-msgid "Reads a newly scanned ScanOCR test page with Orca Say All."
-msgstr "Lit une nouvelle page de test ScanOCR avec la commande Tout lire d’Orca."
+#: orca-extension/scanocr/__init__.py:29
+msgid "Reads a newly scanned ScanOCR page with Orca Say All."
+msgstr ""
+"Lit une nouvelle page ScanOCR avec la commande Tout lire d’Orca."
 
+#: orca-extension/scanocr/__init__.py:103
 #, python-brace-format
-msgid "ScanOCR page {page_id} was not read because focus or caret verification failed."
-msgstr "La page ScanOCR {page_id} n’a pas été lue, car la vérification du focus ou du caret a échoué."
+msgid ""
+"ScanOCR page {page_id} was not read because focus or caret verification "
+"failed."
+msgstr ""
+"La page ScanOCR {page_id} n’a pas été lue, car la vérification du focus ou "
+"du caret a échoué."

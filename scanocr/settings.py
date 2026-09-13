@@ -1,0 +1,122 @@
+"""Persistent application preferences backed by GSettings."""
+
+from __future__ import annotations
+
+import locale
+import os
+from typing import Iterable, Protocol
+
+SCHEMA_ID = "org.scanocr.ScanOCR"
+
+
+class SettingsBackend(Protocol):
+    def get_string(self, key: str) -> str: ...
+    def set_string(self, key: str, value: str) -> bool: ...
+    def get_int(self, key: str) -> int: ...
+    def set_int(self, key: str, value: int) -> bool: ...
+    def get_boolean(self, key: str) -> bool: ...
+    def set_boolean(self, key: str, value: bool) -> bool: ...
+
+
+class AppSettings:
+    def __init__(self, backend: SettingsBackend | None = None) -> None:
+        if backend is None:
+            from gi.repository import Gio
+
+            backend = Gio.Settings.new(SCHEMA_ID)
+        self._settings = backend
+
+    @property
+    def interface_language(self) -> str:
+        return self._settings.get_string("interface-language")
+
+    @interface_language.setter
+    def interface_language(self, value: str) -> None:
+        self._settings.set_string("interface-language", value)
+
+    @property
+    def scanner_device(self) -> str:
+        return self._settings.get_string("scanner-device")
+
+    @scanner_device.setter
+    def scanner_device(self, value: str) -> None:
+        self._settings.set_string("scanner-device", value)
+
+    @property
+    def scan_resolution(self) -> int:
+        return self._settings.get_int("scan-resolution")
+
+    @scan_resolution.setter
+    def scan_resolution(self, value: int) -> None:
+        self._settings.set_int("scan-resolution", value)
+
+    @property
+    def scan_mode(self) -> str:
+        return self._settings.get_string("scan-mode")
+
+    @scan_mode.setter
+    def scan_mode(self, value: str) -> None:
+        self._settings.set_string("scan-mode", value)
+
+    @property
+    def ocr_language(self) -> str:
+        return self._settings.get_string("ocr-language")
+
+    @ocr_language.setter
+    def ocr_language(self, value: str) -> None:
+        self._settings.set_string("ocr-language", value)
+
+    @property
+    def preprocess(self) -> bool:
+        return self._settings.get_boolean("preprocess")
+
+    @preprocess.setter
+    def preprocess(self, value: bool) -> None:
+        self._settings.set_boolean("preprocess", value)
+
+    @property
+    def auto_orientation(self) -> bool:
+        return self._settings.get_boolean("auto-orientation")
+
+    @auto_orientation.setter
+    def auto_orientation(self, value: bool) -> None:
+        self._settings.set_boolean("auto-orientation", value)
+
+    def effective_ocr_language(self, available: Iterable[str]) -> str:
+        available_set = set(available)
+        configured = self.ocr_language
+        return configured if configured in available_set else "eng"
+
+
+def system_language_candidates() -> tuple[str, ...]:
+    values = []
+    language_env = os.environ.get("LANGUAGE", "")
+    values.extend(item for item in language_env.split(":") if item)
+    current, _encoding = locale.getlocale()
+    if current:
+        values.append(current)
+    normalized = []
+    for value in values:
+        normalized.append(value)
+        normalized.append(value.split("_", 1)[0].split("-", 1)[0])
+    return tuple(dict.fromkeys(normalized))
+
+
+def effective_interface_language(
+    configured: str,
+    available: Iterable[str],
+    system_languages: Iterable[str] | None = None,
+) -> str:
+    """Return a usable explicit language code; English is always the fallback."""
+
+    available_set = set(available)
+    if configured:
+        return configured if configured in available_set else "en"
+    candidates = system_language_candidates() if system_languages is None else system_languages
+    for candidate in candidates:
+        if candidate in available_set:
+            return candidate
+        base = candidate.split("_", 1)[0].split("-", 1)[0]
+        if base in available_set:
+            return base
+    return "en"

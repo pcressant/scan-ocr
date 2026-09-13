@@ -1,2 +1,6 @@
 scanocr/app.py
+scanocr/dependencies.py
+scanocr/pipeline.py
 scanocr/page_ready.py
+scanocr/sane.py
+scanocr/settings.py

@@ -57,7 +57,7 @@ gdbus introspect --session \
   --object-path /org/scanocr/ScanOCR/PageEvents
 ```
 
-Each successful fake scan must produce exactly one `PageReady('fake-page-N')`
+Each successful real scan must produce exactly one `PageReady('page-…')`
 signal. ScanOCR must still work normally if Orca is stopped or the extension is
 disabled.
 
@@ -98,8 +98,8 @@ into the label, avoiding duplicate Orca output.
 6. Confirm that Say All stops, focus remains in the text view, and subsequent
    character, word, and line navigation starts from a coherent caret position.
 
-Repeat Alt+S five times in total. The five pages must contain different fixture
-texts; a sixth scan may cycle back to the first text but receives a new ID.
+Repeat Alt+S with several pages. Every successful acquisition must receive a
+new ID and must preserve its own editable OCR text.
 
 Reproduce the previously observed stale-caret case explicitly:
 
@@ -174,10 +174,12 @@ impossible position, or leave text from a page that no longer exists.
 ## 9. Application menu
 
 1. Open the main menu and choose **Preferences** (or **Paramètres** in French).
-2. Confirm that the dialog describes the system-default interface language,
-   English fallback, and the separate future OCR-language setting.
-3. Open **Keyboard Shortcuts** and verify the complete shortcut list.
-4. Close the dialog, then use Ctrl+Q or **Quit** to close ScanOCR.
+2. Confirm that Scanner, Resolution, Mode, OCR Language, Preprocessing,
+   Automatic Orientation, and Interface Language are reachable and announced.
+3. Confirm that scanner capabilities update without freezing keyboard access.
+4. Confirm that interface and OCR languages remain independent.
+5. Open **Keyboard Shortcuts** and verify the complete shortcut list.
+6. Close the dialog, then use Ctrl+Q or **Quit** to close ScanOCR.
 
 ## 10. Failure-path check
 
@@ -185,3 +187,31 @@ Temporarily disable the ScanOCR extension from Orca Preferences and scan again.
 The page must still be created, selected, editable, and keyboard accessible;
 only automatic Say All should be absent. Re-enable the extension and confirm a
 subsequent scan restores automatic Say All.
+
+## 11. Physical scanner and orientation
+
+Use the same text-heavy sheet with the Canon CanoScan LiDE 400, placed in turn
+at 0, 90, 180, and 270 degrees. For every position verify:
+
+- SANE acquisition succeeds without a hardware-specific identifier in ScanOCR;
+- `Page.orientation` reports the clockwise correction selected by OSD;
+- recognized text is correctly oriented;
+- the final focus is in the text view and the GTK/AT-SPI caret is 0;
+- with the extension enabled, native Orca Say All starts once at the beginning.
+
+Also scan a blank or otherwise orientation-ambiguous page. Processing must
+continue with orientation 0. Disable Automatic Orientation and repeat one scan;
+OSD must be skipped and manual rotations must still update the page. Disable
+Preprocessing and verify OCR still runs on the correctly oriented working copy.
+
+Finally, unplug the preferred scanner. With one other scanner, verify it can be
+used for the session without changing the stored preference. With several,
+verify ScanOCR asks for a session scanner. Confirm Preferences is fully usable
+with keyboard navigation and Orca throughout.
+
+## 12. Dependency and optional-capability messages
+
+In controlled launch environments, hide each mandatory command and the English
+Tesseract data in turn, then hide several together. The accessible startup
+dialog must list every problem at once and expose Quit. Hiding only the CUPS
+`lp` client must not prevent startup, scanning, OCR, editing, or saving.

@@ -1,4 +1,4 @@
-"""Deterministic test-page source for the phase-one prototype."""
+"""Deterministic page fixture kept outside the production scan path."""
 
 from __future__ import annotations
 

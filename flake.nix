@@ -1,5 +1,5 @@
 {
-  description = "ScanOCR phase-one GTK and Orca accessibility prototype";
+  description = "Accessible GTK scanning and OCR application";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -37,22 +37,49 @@
           python = pkgs.python3.withPackages (pythonPackages: [
             pythonPackages.pygobject3
           ]);
-          translations = pkgs.runCommand "scanocr-translations" {
-            nativeBuildInputs = [ pkgs.gettext ];
-          } ''
-            for poFile in ${./po}/*.po; do
-              language="$(basename "$poFile" .po)"
-              destination="$out/share/locale/$language/LC_MESSAGES"
-              mkdir -p "$destination"
-              msgfmt --check --output-file "$destination/scanocr.mo" "$poFile"
-            done
-          '';
+          tesseract = pkgs.tesseract5.override {
+            enableLanguages = [
+              "eng"
+              "fra"
+              "osd"
+            ];
+          };
+          runtimeTools = [
+            pkgs.sane-backends
+            tesseract
+            pkgs.unpaper
+          ];
+          translations =
+            pkgs.runCommand "scanocr-translations"
+              {
+                nativeBuildInputs = [ pkgs.gettext ];
+              }
+              ''
+                for poFile in ${./po}/*.po; do
+                  language="$(basename "$poFile" .po)"
+                  destination="$out/share/locale/$language/LC_MESSAGES"
+                  mkdir -p "$destination"
+                  msgfmt --check --output-file "$destination/scanocr.mo" "$poFile"
+                done
+              '';
+          schemas =
+            pkgs.runCommand "scanocr-gsettings-schemas"
+              {
+                nativeBuildInputs = [ pkgs.glib ];
+              }
+              ''
+                schemaDir="$out/share/glib-2.0/schemas"
+                mkdir -p "$schemaDir"
+                cp ${./scanocr/data/org.scanocr.ScanOCR.gschema.xml} "$schemaDir/"
+                glib-compile-schemas --strict "$schemaDir"
+              '';
           scanocr = pkgs.stdenvNoCC.mkDerivation {
             pname = "scanocr";
-            version = "0.1.0";
+            version = "0.2.0";
             src = ./.;
 
             nativeBuildInputs = [
+              pkgs.glib
               pkgs.makeWrapper
               pkgs.wrapGAppsHook4
             ];
@@ -62,6 +89,17 @@
               pkgs.libadwaita
             ];
 
+            doCheck = true;
+            checkPhase = ''
+              testSchemaDir="$TMPDIR/scanocr-schemas"
+              mkdir -p "$testSchemaDir"
+              cp scanocr/data/org.scanocr.ScanOCR.gschema.xml "$testSchemaDir/"
+              glib-compile-schemas --strict "$testSchemaDir"
+              GSETTINGS_SCHEMA_DIR="$testSchemaDir" PYTHONPATH="$PWD" \
+                ${python}/bin/python3 -m unittest -v
+              glib-compile-schemas --strict --dry-run scanocr/data
+            '';
+
             installPhase = ''
               runHook preInstall
               mkdir -p "$out/bin" "$out/lib"
@@ -69,13 +107,23 @@
               makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
                 --add-flags "-m scanocr" \
                 --prefix PYTHONPATH : "$out/lib" \
-                --set SCANOCR_LOCALE_DIR "${translations}/share/locale"
+                --prefix PATH : "${pkgs.lib.makeBinPath runtimeTools}" \
+                --set SCANOCR_LOCALE_DIR "${translations}/share/locale" \
+                --set GSETTINGS_SCHEMA_DIR "${schemas}/share/glib-2.0/schemas"
               runHook postInstall
             '';
           };
         in
         {
-          inherit pkgs python scanocr translations;
+          inherit
+            pkgs
+            python
+            runtimeTools
+            scanocr
+            schemas
+            tesseract
+            translations
+            ;
         };
     in
     {
@@ -125,9 +173,13 @@
               pkgs.gtk4
               pkgs.libadwaita
               pkgs.orca
+              pkgs.sane-backends
+              local.tesseract
+              pkgs.unpaper
             ];
             shellHook = ''
               export SCANOCR_LOCALE_DIR="${local.translations}/share/locale"
+              export GSETTINGS_SCHEMA_DIR="${local.schemas}/share/glib-2.0/schemas"
             '';
           };
         }
