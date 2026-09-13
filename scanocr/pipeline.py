@@ -37,7 +37,7 @@ class ScanOptions:
     auto_orientation: bool
 
 
-def parse_orientation(output: str, minimum_confidence: float = 15.0) -> int:
+def parse_orientation(output: str, minimum_confidence: float = 1.0) -> int:
     """Return Tesseract's clockwise correction, or zero when it is unreliable."""
 
     rotation = None
@@ -125,7 +125,11 @@ class ScanPipeline:
         if not original.is_file() or original.stat().st_size == 0:
             raise PipelineError("acquisition", "The scanner returned an empty image")
 
-        orientation = self._detect_orientation(original) if options.auto_orientation else 0
+        orientation = (
+            self._detect_orientation(original, options.resolution)
+            if options.auto_orientation
+            else 0
+        )
         try:
             self._rotate(str(original), str(oriented), orientation)
         except Exception as error:
@@ -149,7 +153,15 @@ class ScanPipeline:
 
         try:
             result = self._run(
-                ["tesseract", str(ocr_input), "stdout", "-l", options.ocr_language],
+                [
+                    "tesseract",
+                    str(ocr_input),
+                    "stdout",
+                    "--dpi",
+                    str(options.resolution),
+                    "-l",
+                    options.ocr_language,
+                ],
                 180,
             )
         except (OSError, subprocess.SubprocessError) as error:
@@ -164,12 +176,22 @@ class ScanPipeline:
             orientation=orientation,
         )
 
-    def _detect_orientation(self, image: Path) -> int:
+    def _detect_orientation(self, image: Path, resolution: int) -> int:
         """OSD failure is deliberately non-fatal and means orientation zero."""
 
         try:
             result = self._run(
-                ["tesseract", str(image), "stdout", "--psm", "0"],
+                [
+                    "tesseract",
+                    str(image),
+                    "stdout",
+                    "--dpi",
+                    str(resolution),
+                    "-l",
+                    "osd",
+                    "--psm",
+                    "0",
+                ],
                 60,
             )
         except (OSError, subprocess.SubprocessError):

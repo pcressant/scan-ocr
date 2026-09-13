@@ -23,6 +23,9 @@ class OrientationTests(unittest.TestCase):
         self.assertEqual(
             parse_orientation("Rotate: 90\nOrientation confidence: 0.2"), 0
         )
+        self.assertEqual(
+            parse_orientation("Rotate: 180\nOrientation confidence: 5.0"), 180
+        )
 
     def test_pnm_working_copy_rotation_fixtures(self):
         expected = {
@@ -81,6 +84,9 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(page.orientation, 90)
             self.assertEqual(page.text, "Recognized text\n")
             self.assertEqual([command[0] for command in commands], ["tesseract", "unpaper", "tesseract"])
+            self.assertIn("osd", commands[0])
+            self.assertIn("300", commands[0])
+            self.assertIn("300", commands[-1])
             oriented = next(Path(temporary.name).glob("*-oriented.pnm"))
             self.assertNotEqual(oriented.read_bytes(), PNM_FIXTURE)
         finally:
