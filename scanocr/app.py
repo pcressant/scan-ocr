@@ -103,9 +103,15 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         document_menu.append(_("Remove Last Page"), "win.remove-last")
         document_menu.append(_("Clear Document…"), "win.clear-document")
 
+        application_menu = Gio.Menu()
+        application_menu.append(_("Preferences"), "app.preferences")
+        application_menu.append(_("Keyboard Shortcuts"), "app.shortcuts")
+        application_menu.append(_("Quit"), "app.quit")
+
         menu = Gio.Menu()
         menu.append_section(None, page_menu)
         menu.append_section(None, document_menu)
+        menu.append_section(None, application_menu)
         menu_button = Gtk.MenuButton()
         menu_button.set_icon_name("open-menu-symbolic")
         menu_button.set_menu_model(menu)
@@ -492,6 +498,68 @@ class ScanOCRApplication(Adw.Application):
         self.set_accels_for_action("win.move-down", ["<Alt>Down"])
         self.set_accels_for_action("win.rotate-left", ["<Alt>Left"])
         self.set_accels_for_action("win.rotate-right", ["<Alt>Right"])
+        self.set_accels_for_action("app.quit", ["<Control>q"])
+        self.set_accels_for_action("app.shortcuts", ["<Control>question"])
+
+        preferences = Gio.SimpleAction.new("preferences", None)
+        preferences.connect("activate", self._on_preferences)
+        self.add_action(preferences)
+
+        shortcuts = Gio.SimpleAction.new("shortcuts", None)
+        shortcuts.connect("activate", self._on_shortcuts)
+        self.add_action(shortcuts)
+
+        quit_action = Gio.SimpleAction.new("quit", None)
+        quit_action.connect("activate", self._on_quit)
+        self.add_action(quit_action)
+
+    def _on_preferences(
+        self,
+        _action: Gio.SimpleAction,
+        _parameter: GLib.Variant | None,
+    ) -> None:
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("Preferences"))
+        dialog.set_body(
+            _(
+                "Interface language: System Default. English is used when a "
+                "translation is unavailable. The OCR language is a separate setting."
+            )
+        )
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present(self.get_active_window())
+
+    def _on_shortcuts(
+        self,
+        _action: Gio.SimpleAction,
+        _parameter: GLib.Variant | None,
+    ) -> None:
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("Keyboard Shortcuts"))
+        dialog.set_body(
+            _(
+                "Scan: Alt+S\n"
+                "Switch between pages and text: F6\n"
+                "Open selected page: Enter\n"
+                "Move page: Alt+Up / Alt+Down\n"
+                "Rotate page: Alt+Left / Alt+Right\n"
+                "Remove selected page: Delete\n"
+                "Quit: Ctrl+Q"
+            )
+        )
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present(self.get_active_window())
+
+    def _on_quit(
+        self,
+        _action: Gio.SimpleAction,
+        _parameter: GLib.Variant | None,
+    ) -> None:
+        self.quit()
 
     def do_activate(self) -> None:
         window = self.get_active_window()

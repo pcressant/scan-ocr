@@ -1,0 +1,98 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: scanocr 0.1.0\n"
+"PO-Revision-Date: 2026-09-13 16:30+0200\n"
+"Last-Translator: ScanOCR contributors\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Pages"
+msgstr "Pages"
+
+msgid "No scanned pages"
+msgstr "Aucune page numérisée"
+
+msgid "OCR text for the selected page"
+msgstr "Texte OCR de la page sélectionnée"
+
+msgid "Scan"
+msgstr "Numériser"
+
+msgid "Add a test page (Alt+S)"
+msgstr "Ajouter une page de test (Alt+S)"
+
+msgid "Move Page Up"
+msgstr "Remonter la page"
+
+msgid "Move Page Down"
+msgstr "Descendre la page"
+
+msgid "Rotate Left"
+msgstr "Pivoter vers la gauche"
+
+msgid "Rotate Right"
+msgstr "Pivoter vers la droite"
+
+msgid "Remove Selected Page"
+msgstr "Supprimer la page sélectionnée"
+
+msgid "Remove Last Page"
+msgstr "Supprimer la dernière page"
+
+msgid "Clear Document…"
+msgstr "Effacer le document…"
+
+msgid "Preferences"
+msgstr "Paramètres"
+
+msgid "Keyboard Shortcuts"
+msgstr "Raccourcis clavier"
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Main Menu"
+msgstr "Menu principal"
+
+#, python-brace-format
+msgid "Page {page_id} was not announced because its editor focus or caret could not be initialized."
+msgstr "La page {page_id} n’a pas été annoncée, car le focus de l’éditeur ou le caret n’a pas pu être initialisé."
+
+msgid "Clear Document?"
+msgstr "Effacer le document ?"
+
+msgid "This will permanently remove all pages and their edited text."
+msgstr "Cette opération supprimera définitivement toutes les pages et leur texte modifié."
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Clear"
+msgstr "Effacer"
+
+#, python-brace-format
+msgid "Page {position} of {total}"
+msgstr "Page {position} sur {total}"
+
+#, python-brace-format
+msgid "Orientation: {degrees} degrees"
+msgstr "Orientation : {degrees} degrés"
+
+msgid "ScanOCR requires a D-Bus session connection"
+msgstr "ScanOCR nécessite une connexion à la session D-Bus"
+
+msgid "The PageReady interface was not initialized"
+msgstr "L’interface PageReady n’a pas été initialisée"
+
+msgid "Interface language: System Default. English is used when a translation is unavailable. The OCR language is a separate setting."
+msgstr "Langue de l’interface : valeur par défaut du système. L’anglais est utilisé lorsqu’une traduction n’est pas disponible. La langue de l’OCR est un paramètre distinct."
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Scan: Alt+S\nSwitch between pages and text: F6\nOpen selected page: Enter\nMove page: Alt+Up / Alt+Down\nRotate page: Alt+Left / Alt+Right\nRemove selected page: Delete\nQuit: Ctrl+Q"
+msgstr "Numériser : Alt+S\nBasculer entre les pages et le texte : F6\nOuvrir la page sélectionnée : Entrée\nDéplacer la page : Alt+Haut / Alt+Bas\nPivoter la page : Alt+Gauche / Alt+Droite\nSupprimer la page sélectionnée : Suppr\nQuitter : Ctrl+Q"

@@ -118,6 +118,13 @@ class ScanOCRIntegration(Extension):
             return False
         if not self._accessible_state_is_ready():
             return False
+        from orca import script_manager  # Imported lazily to avoid extension-loader cycles.
+
+        manager = script_manager.get_manager()
+        script = manager.get_active_script()
+        if script is None:
+            script = manager.get_default_script()
+        script.utilities.clear_caret_context()
         if not self.controller.execute_command_internal(
             "SayAllPresenter",
             "SayAll",

@@ -1,7 +1,8 @@
 # Translations
 
 ScanOCR uses the stable gettext domain `scanocr`. Source strings are written in
-English and extracted from the files listed in `POTFILES.in`.
+English, `fr.po` contains the French translation, and strings are extracted
+from the files listed in `POTFILES.in`.
 
 To refresh the template from the repository root:
 
@@ -11,5 +12,5 @@ xgettext --language=Python --from-code=UTF-8 \
   --files-from=po/POTFILES.in --output=po/scanocr.pot
 ```
 
-Compiled catalogs belong in `locale/<language>/LC_MESSAGES/scanocr.mo` during
-development. Packaging can install them in the platform locale directory later.
+The Nix environments compile application catalogs automatically. Outside Nix,
+compiled catalogs belong in `locale/<language>/LC_MESSAGES/scanocr.mo`.

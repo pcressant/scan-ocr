@@ -37,6 +37,16 @@
           python = pkgs.python3.withPackages (pythonPackages: [
             pythonPackages.pygobject3
           ]);
+          translations = pkgs.runCommand "scanocr-translations" {
+            nativeBuildInputs = [ pkgs.gettext ];
+          } ''
+            for poFile in ${./po}/*.po; do
+              language="$(basename "$poFile" .po)"
+              destination="$out/share/locale/$language/LC_MESSAGES"
+              mkdir -p "$destination"
+              msgfmt --check --output-file "$destination/scanocr.mo" "$poFile"
+            done
+          '';
           scanocr = pkgs.stdenvNoCC.mkDerivation {
             pname = "scanocr";
             version = "0.1.0";
@@ -54,21 +64,18 @@
 
             installPhase = ''
               runHook preInstall
-              mkdir -p "$out/bin" "$out/lib" "$out/share"
+              mkdir -p "$out/bin" "$out/lib"
               cp -r scanocr "$out/lib/scanocr"
-              if [ -d locale ]; then
-                cp -r locale "$out/share/locale"
-              fi
               makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
                 --add-flags "-m scanocr" \
                 --prefix PYTHONPATH : "$out/lib" \
-                --set SCANOCR_LOCALE_DIR "$out/share/locale"
+                --set SCANOCR_LOCALE_DIR "${translations}/share/locale"
               runHook postInstall
             '';
           };
         in
         {
-          inherit pkgs python scanocr;
+          inherit pkgs python scanocr translations;
         };
     in
     {
@@ -119,6 +126,9 @@
               pkgs.libadwaita
               pkgs.orca
             ];
+            shellHook = ''
+              export SCANOCR_LOCALE_DIR="${local.translations}/share/locale"
+            '';
           };
         }
       );

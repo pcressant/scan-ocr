@@ -34,6 +34,11 @@ nix run .#scanocr
 Expected initial state: an empty page list, an unavailable empty text view, and
 Scan as the first logical action.
 
+In a French GNOME session, verify that the interface and accessible names are
+French, for example **Numériser**, **Aucune page numérisée**, **Paramètres**,
+**Raccourcis clavier**, and **Quitter**. Starting with an unavailable locale
+must instead show the complete English source interface without empty strings.
+
 ## 2. Optional D-Bus observation
 
 Before starting ScanOCR, monitor its signal in another terminal:
@@ -161,7 +166,15 @@ Test each case separately:
 At no point should Orca retain focus on a removed `GtkListBoxRow`, announce an
 impossible position, or leave text from a page that no longer exists.
 
-## 9. Failure-path check
+## 9. Application menu
+
+1. Open the main menu and choose **Preferences** (or **Paramètres** in French).
+2. Confirm that the dialog describes the system-default interface language,
+   English fallback, and the separate future OCR-language setting.
+3. Open **Keyboard Shortcuts** and verify the complete shortcut list.
+4. Close the dialog, then use Ctrl+Q or **Quit** to close ScanOCR.
+
+## 10. Failure-path check
 
 Temporarily disable the ScanOCR extension from Orca Preferences and scan again.
 The page must still be created, selected, editable, and keyboard accessible;

@@ -10,4 +10,6 @@ xgettext --language=Python --from-code=UTF-8 \
 ```
 
 Compiled catalogs belong in
-`orca-extension/scanocr/locale/<language>/LC_MESSAGES/scanocr.mo`.
+`orca-extension/scanocr/locale/<language>/LC_MESSAGES/scanocr.mo`. The French
+catalog is included in compiled form because the extension is installed by
+copying its directory directly into Orca's user-extension directory.

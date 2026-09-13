@@ -19,6 +19,16 @@ let
   python = projectPkgs.python3.withPackages (pythonPackages: [
     pythonPackages.pygobject3
   ]);
+  translations = projectPkgs.runCommand "scanocr-translations" {
+    nativeBuildInputs = [ projectPkgs.gettext ];
+  } ''
+    for poFile in ${./po}/*.po; do
+      language="$(basename "$poFile" .po)"
+      destination="$out/share/locale/$language/LC_MESSAGES"
+      mkdir -p "$destination"
+      msgfmt --check --output-file "$destination/scanocr.mo" "$poFile"
+    done
+  '';
 in
 projectPkgs.mkShell {
   packages = [
@@ -32,4 +42,7 @@ projectPkgs.mkShell {
     projectPkgs.libadwaita
     projectPkgs.orca
   ];
+  shellHook = ''
+    export SCANOCR_LOCALE_DIR="${translations}/share/locale"
+  '';
 }

@@ -41,7 +41,11 @@ active window and current object, then verifies with standard AT-SPI that:
 
 If propagation is incomplete, the extension retries every 50 ms, at most 20
 times, using GLib timeouts. It never blocks Orca's main loop. Once verified, it
-executes the documented internal controller command:
+clears the active script's cached caret context. This is necessary because
+`SayAllPresenter._say_all_iter()` consults
+`script.utilities.get_caret_context()` before the AT-SPI caret; otherwise the
+cached offset from the prior page can win even though the new editor reports
+offset zero. It then executes the documented internal controller command:
 
 ```python
 self.controller.execute_command_internal(
@@ -55,9 +59,10 @@ This invokes Orca's native command without synthesizing a key or creating a
 second speech stream. If verification never succeeds, the extension does not
 start Say All.
 
-The extension does not manipulate Orca's focus or caret. Orca `main` explicitly
-describes stable extension navigation helpers as pending work, so GTK remains
-the sole authority for establishing application focus and caret position.
+The extension does not manipulate Orca's focus or AT-SPI caret. It only
+invalidates Orca's stale internal cache after verifying the real application
+state. GTK remains the authority for establishing application focus and caret
+position.
 
 Orca also exposes an `ExtensionSettings` instance as `self.settings`, backed by
 its profile-aware GSettings registry. The phase-one integration has no user

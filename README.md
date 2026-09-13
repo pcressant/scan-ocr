@@ -79,9 +79,10 @@ Accerciser procedure, expected focus states, and all phase-one scenarios.
 ## Translation layout
 
 Application strings use the stable gettext domain `scanocr`. Source strings
-are English. `po/POTFILES.in` covers the application; the package extension has
-its own extraction files under `orca-extension/scanocr/po/` because Orca loads
-extension catalogs from inside that package.
+are English and a French catalog is included. `po/POTFILES.in` covers the
+application; the package extension has its own extraction files under
+`orca-extension/scanocr/po/` because Orca loads extension catalogs from inside
+that package. Nix compiles the application catalog automatically.
 
 The future interface-language preference maps **System Default** to the process
 locale, **English** to the source language, and lists only languages having an
