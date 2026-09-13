@@ -121,9 +121,11 @@ Reproduce the previously observed stale-caret case explicitly:
 5. Press Enter and confirm that focus moves to the selected page's text.
 6. Press F6 again and confirm direct return to the corresponding row.
 7. Repeat the cycle several times and confirm there is no focus trap.
-8. Press Tab through the interface and confirm that neither internal scrollbar
-   becomes a separate focus stop. Verify that the list and text still scroll
-   normally with their standard keyboard commands and with a pointing device.
+8. With zero pages and again with populated pages, press Tab through the
+   interface and confirm that neither scroll container nor its internal
+   scrollbars become separate focus stops. Verify that the list and text still
+   scroll normally with their standard keyboard commands and with a pointing
+   device.
 
 ## 6. Edited text and caret restoration
 
