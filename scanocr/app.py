@@ -57,6 +57,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         page_scroller.set_child(self.page_list)
         page_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         page_scroller.set_min_content_width(220)
+        self._remove_scrollbars_from_focus_chain(page_scroller)
 
         self.text_view = Gtk.TextView()
         self.text_view.set_editable(True)
@@ -77,6 +78,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         text_scroller.set_child(self.text_view)
         text_scroller.set_hexpand(True)
         text_scroller.set_vexpand(True)
+        self._remove_scrollbars_from_focus_chain(text_scroller)
 
         split = Gtk.Paned()
         split.set_orientation(Gtk.Orientation.HORIZONTAL)
@@ -134,6 +136,17 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._add_action("remove-last", self._on_remove_last)
         self._add_action("clear-document", self._on_clear_document)
         self._update_action_states()
+
+    @staticmethod
+    def _remove_scrollbars_from_focus_chain(scroller: Gtk.ScrolledWindow) -> None:
+        """Keep redundant scrollbars out of Tab navigation."""
+
+        horizontal = scroller.get_hscrollbar()
+        vertical = scroller.get_vscrollbar()
+        if horizontal is not None:
+            horizontal.set_focusable(False)
+        if vertical is not None:
+            vertical.set_focusable(False)
 
     def _add_action(self, name: str, callback) -> None:
         action = Gio.SimpleAction.new(name, None)

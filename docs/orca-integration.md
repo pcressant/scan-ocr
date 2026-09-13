@@ -40,18 +40,20 @@ active window and current object, then verifies with standard AT-SPI that:
 - its AT-SPI caret offset is zero.
 
 If propagation is incomplete, the extension retries every 50 ms, at most 20
-times, using GLib timeouts. It never blocks Orca's main loop. Once verified, it
-clears the active script's cached caret context. This is necessary because
-`SayAllPresenter._say_all_iter()` consults
-`script.utilities.get_caret_context()` before the AT-SPI caret; otherwise the
-cached offset from the prior page can win even though the new editor reports
-offset zero. It then executes the documented internal controller command:
+times, using GLib timeouts. It never blocks Orca's main loop. The generic
+controller command cannot carry an explicit start offset. Orca's
+`SayAllPresenter._say_all_iter()` otherwise consults the script's cached caret
+context before the AT-SPI caret, allowing the final offset of the prior page to
+win even though the new editor reports zero. Once verified, the extension calls
+the current native presenter with the verified object and an explicit offset:
 
 ```python
-self.controller.execute_command_internal(
-    "SayAllPresenter",
-    "SayAll",
+say_all_presenter.get_presenter().say_all(
+    script=script,
+    event=None,
     notify_user=False,
+    obj=obj,
+    offset=0,
 )
 ```
 
@@ -59,10 +61,9 @@ This invokes Orca's native command without synthesizing a key or creating a
 second speech stream. If verification never succeeds, the extension does not
 start Say All.
 
-The extension does not manipulate Orca's focus or AT-SPI caret. It only
-invalidates Orca's stale internal cache after verifying the real application
-state. GTK remains the authority for establishing application focus and caret
-position.
+The extension does not manipulate Orca's focus or AT-SPI caret. GTK remains the
+authority for establishing application focus and caret position; the explicit
+offset only selects where this invocation of native Say All begins.
 
 Orca also exposes an `ExtensionSettings` instance as `self.settings`, backed by
 its profile-aware GSettings registry. The phase-one integration has no user

@@ -116,51 +116,58 @@ class ScanOCRIntegration(Extension):
     def _try_say_all(self) -> bool:
         if self._pending_page_id is None:
             return False
-        if not self._accessible_state_is_ready():
+        obj = self._get_ready_text_object()
+        if obj is None:
             return False
-        from orca import script_manager  # Imported lazily to avoid extension-loader cycles.
+        from orca import (  # Imported lazily to avoid extension-loader cycles.
+            say_all_presenter,
+            script_manager,
+        )
 
         manager = script_manager.get_manager()
         script = manager.get_active_script()
         if script is None:
             script = manager.get_default_script()
-        script.utilities.clear_caret_context()
-        if not self.controller.execute_command_internal(
-            "SayAllPresenter",
-            "SayAll",
+        if not say_all_presenter.get_presenter().say_all(
+            script=script,
+            event=None,
             notify_user=False,
+            obj=obj,
+            offset=0,
         ):
             return False
         self._pending_page_id = None
         return True
 
-    def _accessible_state_is_ready(self) -> bool:
+    def _get_ready_text_object(self) -> Atspi.Accessible | None:
         window = self.controller.get_active_window_internal()
         obj = self.controller.get_current_object_internal()
         if window is None or obj is None:
-            return False
+            return None
 
         try:
             application = Atspi.Accessible.get_application(obj)
             window_application = Atspi.Accessible.get_application(window)
             if application is None or window_application is None:
-                return False
+                return None
             if Atspi.Accessible.get_name(application) != _APPLICATION_NAME:
-                return False
+                return None
             if application != window_application:
-                return False
+                return None
             if Atspi.Accessible.get_name(window) != _WINDOW_NAME:
-                return False
+                return None
             if not self._is_descendant_of(obj, window):
-                return False
+                return None
             if Atspi.Accessible.get_role(obj) != Atspi.Role.TEXT:
-                return False
+                return None
             states = Atspi.Accessible.get_state_set(obj)
             if not states.contains(Atspi.StateType.FOCUSED):
-                return False
-            return Atspi.Text.get_caret_offset(obj) == 0
+                return None
+            if Atspi.Text.get_caret_offset(obj) != 0:
+                return None
+            return obj
         except Exception:  # Accessible objects can disappear between individual AT-SPI calls.
-            return False
+            return None
 
     @staticmethod
     def _is_descendant_of(obj: Atspi.Accessible, ancestor: Atspi.Accessible) -> bool:
