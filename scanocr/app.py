@@ -357,6 +357,17 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         for index, page in enumerate(self.document.pages, start=1):
             row = Gtk.ListBoxRow(selectable=True, activatable=True)
             row.page_id = page.id
+            page_label = _("Page {position} of {total}").format(
+                position=index,
+                total=total,
+            )
+            orientation_label = _("Orientation: {degrees} degrees").format(
+                degrees=page.orientation
+            )
+            row.update_property(
+                [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
+                [page_label, orientation_label],
+            )
 
             box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             box.set_margin_top(9)
@@ -366,14 +377,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             box.append(Gtk.Image.new_from_icon_name("image-x-generic-symbolic"))
 
             labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            title = Gtk.Label(
-                label=_("Page {position} of {total}").format(position=index, total=total),
-                xalign=0,
-            )
-            orientation = Gtk.Label(
-                label=_("Orientation: {degrees} degrees").format(degrees=page.orientation),
-                xalign=0,
-            )
+            title = Gtk.Label(label=page_label, xalign=0)
+            orientation = Gtk.Label(label=orientation_label, xalign=0)
             orientation.add_css_class("dim-label")
             labels.append(title)
             labels.append(orientation)
@@ -422,4 +427,5 @@ class ScanOCRApplication(Adw.Application):
 
 
 def main() -> int:
+    GLib.set_prgname(APPLICATION_NAME)
     return ScanOCRApplication().run(None)
