@@ -34,6 +34,10 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 
         self.page_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.page_list.add_css_class("navigation-sidebar")
+        self.page_list.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [_("Pages")],
+        )
         self.page_list.set_placeholder(Gtk.Label(label=_("No scanned pages")))
         self.page_list.connect("row-selected", self._on_row_selected)
         self.page_list.connect("row-activated", self._on_row_activated)
