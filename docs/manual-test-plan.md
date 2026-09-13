@@ -190,8 +190,8 @@ subsequent scan restores automatic Say All.
 
 ## 11. Physical scanner and orientation
 
-Use the same text-heavy sheet with the Canon CanoScan LiDE 400, placed in turn
-at 0, 90, 180, and 270 degrees. For every position verify:
+Use the same text-heavy sheet with a SANE-supported flatbed scanner, placed in
+turn at 0, 90, 180, and 270 degrees. For every position verify:
 
 - SANE acquisition succeeds without a hardware-specific identifier in ScanOCR;
 - `Page.orientation` reports the clockwise correction selected by OSD;

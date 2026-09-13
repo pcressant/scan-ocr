@@ -37,6 +37,8 @@
 
 ## Data and processing
 
+- Never hard-code a scanner vendor, model, backend, transport, or device identifier.
+  Discover scanners and their opaque identifiers dynamically through SANE.
 - Never overwrite an acquired original image. Perform orientation correction,
   preprocessing, and OCR on working copies.
 - Keep `Page.orientation` as the single page-orientation business property, limited to

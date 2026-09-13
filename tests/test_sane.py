@@ -8,13 +8,17 @@ class SaneTests(unittest.TestCase):
     def test_discovers_dynamic_device_ids_and_names(self):
         def run(_args, timeout):
             return subprocess.CompletedProcess(
-                [], 0, "genesys:libusb:1\tCanon LiDE 400\nairscan:e0\tNetwork scanner\n", ""
+                [],
+                0,
+                "backend:transport:opaque-1\tUSB flatbed scanner\n"
+                "network:opaque-2\tNetwork scanner\n",
+                "",
             )
         self.assertEqual(
             discover_scanners(run),
             (
-                ScannerDevice("genesys:libusb:1", "Canon LiDE 400"),
-                ScannerDevice("airscan:e0", "Network scanner"),
+                ScannerDevice("backend:transport:opaque-1", "USB flatbed scanner"),
+                ScannerDevice("network:opaque-2", "Network scanner"),
             ),
         )
 
