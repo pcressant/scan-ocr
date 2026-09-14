@@ -82,6 +82,7 @@ class PipelineTests(unittest.TestCase):
         try:
             self.assertEqual(Path(page.original_image_path).read_bytes(), PNM_FIXTURE)
             self.assertEqual(page.orientation, 90)
+            self.assertEqual(page.resolution, 300)
             self.assertEqual(page.text, "Recognized text\n")
             self.assertEqual([command[0] for command in commands], ["tesseract", "unpaper", "tesseract"])
             self.assertIn("osd", commands[0])

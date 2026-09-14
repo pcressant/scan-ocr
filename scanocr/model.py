@@ -15,6 +15,7 @@ class Page:
     original_image_path: str | None = None
     orientation: int = 0
     caret_offset: int = 0
+    resolution: int | None = None
 
     def rotate_left(self) -> None:
         self.orientation = (self.orientation - 90) % 360

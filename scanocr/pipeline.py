@@ -174,6 +174,7 @@ class ScanPipeline:
             original_image_path=str(original),
             text=result.stdout,
             orientation=orientation,
+            resolution=options.resolution,
         )
 
     def _detect_orientation(self, image: Path, resolution: int) -> int:

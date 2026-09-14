@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import struct
+import zlib
+
+# One byte of PBM data expanded to eight 0/1 samples, most significant bit first.
+_PBM_BITS = tuple(bytes((value >> (7 - bit)) & 1 for bit in range(8)) for value in range(256))
+# PBM uses 1 for black; display and PNG grayscale use 0 for black.
+_PBM_TO_GRAY = bytes((255, 0)) + bytes(254)
 
 
 class PnmError(ValueError):
@@ -58,11 +65,10 @@ def read_pnm(path: str | Path) -> PnmImage:
         row_size = (width + 7) // 8
         if len(payload) != row_size * height:
             raise PnmError("Invalid PBM pixel data length")
-        pixels = bytearray(width * height)
-        for y in range(height):
-            row = payload[y * row_size : (y + 1) * row_size]
-            for x in range(width):
-                pixels[y * width + x] = (row[x // 8] >> (7 - x % 8)) & 1
+        pixels = b"".join(
+            b"".join(map(_PBM_BITS.__getitem__, payload[start : start + row_size]))[:width]
+            for start in range(0, len(payload), row_size)
+        )
         pixel_size = 1
     else:
         channels = 3 if magic == b"P6" else 1
@@ -100,38 +106,92 @@ def rotate_pnm(source: str | Path, destination: str | Path, degrees: int) -> Non
     if degrees == 0:
         Path(destination).write_bytes(Path(source).read_bytes())
         return
+    write_pnm(rotate_image(image, degrees), destination)
+
+
+def rotate_image(image: PnmImage, degrees: int) -> PnmImage:
+    """Return a copy rotated clockwise, working on one sample plane at a time."""
+
+    if degrees not in (0, 90, 180, 270):
+        raise ValueError(f"Unsupported orientation: {degrees}")
+    if degrees == 0:
+        return image
     old = image.pixels
     size = image.pixel_size
-    if degrees == 180:
-        width, height = image.width, image.height
-        pixels = bytearray(len(old))
-        for destination_index, source_index in enumerate(
-            range(image.width * image.height - 1, -1, -1)
-        ):
-            pixels[destination_index * size : (destination_index + 1) * size] = old[
-                source_index * size : (source_index + 1) * size
-            ]
-    elif degrees == 90:
-        width, height = image.height, image.width
-        pixels = bytearray(len(old))
-        for y in range(height):
-            for x in range(width):
-                source_index = (image.height - 1 - x) * image.width + y
-                destination_index = y * width + x
-                pixels[destination_index * size : (destination_index + 1) * size] = old[
-                    source_index * size : (source_index + 1) * size
-                ]
+    width, height = image.width, image.height
+    pixels = bytearray(len(old))
+    for offset in range(size):
+        plane = old[offset::size]
+        if degrees == 180:
+            rotated = plane[::-1]
+        elif degrees == 90:
+            rotated = b"".join(plane[column::width][::-1] for column in range(width))
+        else:
+            rotated = b"".join(
+                plane[column::width] for column in range(width - 1, -1, -1)
+            )
+        pixels[offset::size] = rotated
+    if degrees != 180:
+        width, height = height, width
+    return PnmImage(image.magic, width, height, image.max_value, size, bytes(pixels))
+
+
+def to_display_samples(image: PnmImage) -> tuple[int, bytes]:
+    """Return ``(channels, samples)`` with one byte per sample, 255 meaning white."""
+
+    if image.magic == b"P4":
+        return 1, image.pixels.translate(_PBM_TO_GRAY)
+    channels = 3 if image.magic == b"P6" else 1
+    max_value = image.max_value or 255
+    if max_value > 255:
+        if max_value == 65535:
+            return channels, image.pixels[0::2]
+        return channels, bytes(
+            min(255, ((high << 8) | low) * 255 // max_value)
+            for high, low in zip(image.pixels[0::2], image.pixels[1::2])
+        )
+    if max_value != 255:
+        table = bytes(min(255, round(value * 255 / max_value)) for value in range(256))
+        return channels, image.pixels.translate(table)
+    return channels, image.pixels
+
+
+def encode_png(image: PnmImage) -> bytes:
+    """Encode a PNM image as PNG, keeping 16-bit samples when present."""
+
+    if image.magic == b"P4":
+        channels, samples = to_display_samples(image)
+        depth = 8
     else:
-        width, height = image.height, image.width
-        pixels = bytearray(len(old))
-        for y in range(height):
-            for x in range(width):
-                source_index = x * image.width + (image.width - 1 - y)
-                destination_index = y * width + x
-                pixels[destination_index * size : (destination_index + 1) * size] = old[
-                    source_index * size : (source_index + 1) * size
-                ]
-    write_pnm(
-        PnmImage(image.magic, width, height, image.max_value, size, bytes(pixels)),
-        destination,
+        channels = 3 if image.magic == b"P6" else 1
+        max_value = image.max_value or 255
+        if max_value in (255, 65535):
+            samples = image.pixels
+            depth = 16 if max_value == 65535 else 8
+        else:
+            channels, samples = to_display_samples(image)
+            depth = 8
+    row_size = image.width * channels * (depth // 8)
+    raw = b"".join(
+        b"\x00" + samples[start : start + row_size]
+        for start in range(0, len(samples), row_size)
+    )
+    color_type = 2 if channels == 3 else 0
+    header = struct.pack(">IIBBBBB", image.width, image.height, depth, color_type, 0, 0, 0)
+    return b"".join(
+        (
+            b"\x89PNG\r\n\x1a\n",
+            _png_chunk(b"IHDR", header),
+            _png_chunk(b"IDAT", zlib.compress(raw, 6)),
+            _png_chunk(b"IEND", b""),
+        )
+    )
+
+
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    return (
+        struct.pack(">I", len(data))
+        + kind
+        + data
+        + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
     )
