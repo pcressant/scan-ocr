@@ -276,6 +276,11 @@ msgid ""
 "Move page: Alt+Up / Alt+Down\n"
 "Rotate page: Alt+Left / Alt+Right\n"
 "Remove selected page: Delete\n"
+"Export text: Ctrl+S\n"
+"Save page as PNG: Ctrl+Shift+S\n"
+"Export images as PDF: Ctrl+Shift+E\n"
+"Print page: Ctrl+P\n"
+"Print document: Ctrl+Shift+P\n"
 "Quit: Ctrl+Q"
 msgstr ""
 "Numériser : Alt+S\n"
@@ -284,7 +289,84 @@ msgstr ""
 "Déplacer la page : Alt+Haut / Alt+Bas\n"
 "Pivoter la page : Alt+Gauche / Alt+Droite\n"
 "Supprimer la page sélectionnée : Suppr\n"
+"Exporter le texte : Ctrl+S\n"
+"Enregistrer la page en PNG : Ctrl+Maj+S\n"
+"Exporter les images en PDF : Ctrl+Maj+E\n"
+"Imprimer la page : Ctrl+P\n"
+"Imprimer le document : Ctrl+Maj+P\n"
 "Quitter : Ctrl+Q"
+
+msgid "Save Page as PNG…"
+msgstr "Enregistrer la page en PNG…"
+
+msgid "Print Page…"
+msgstr "Imprimer la page…"
+
+msgid "Export Text…"
+msgstr "Exporter le texte…"
+
+msgid "Export Images as PDF…"
+msgstr "Exporter les images en PDF…"
+
+msgid "Print Document…"
+msgstr "Imprimer le document…"
+
+msgid "Image of page {position} of {total}, orientation {degrees} degrees"
+msgstr "Image de la page {position} sur {total}, orientation {degrees} degrés"
+
+msgid "Export Text"
+msgstr "Exporter le texte"
+
+msgid "document.txt"
+msgstr "document.txt"
+
+msgid "Text files"
+msgstr "Fichiers texte"
+
+msgid "Text exported to {name}"
+msgstr "Texte exporté dans {name}"
+
+msgid "Text Export Failed"
+msgstr "Échec de l’export du texte"
+
+msgid "Save Page as PNG"
+msgstr "Enregistrer la page en PNG"
+
+msgid "page-{position}.png"
+msgstr "page-{position}.png"
+
+msgid "PNG images"
+msgstr "Images PNG"
+
+msgid "Image saved to {name}"
+msgstr "Image enregistrée dans {name}"
+
+msgid "Image Could Not Be Saved"
+msgstr "Impossible d’enregistrer l’image"
+
+msgid "Export Images as PDF"
+msgstr "Exporter les images en PDF"
+
+msgid "document.pdf"
+msgstr "document.pdf"
+
+msgid "PDF documents"
+msgstr "Documents PDF"
+
+msgid "PDF exported to {name}"
+msgstr "PDF exporté dans {name}"
+
+msgid "PDF Export Failed"
+msgstr "Échec de l’export PDF"
+
+msgid "ScanOCR page"
+msgstr "Page ScanOCR"
+
+msgid "ScanOCR document"
+msgstr "Document ScanOCR"
+
+msgid "Printing Failed"
+msgstr "Échec de l’impression"
 
 #: scanocr/app.py:915
 msgid "Application startup was not initialized"

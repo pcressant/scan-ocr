@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import replace
+from typing import Callable, Iterable
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -15,10 +17,13 @@ from .dependencies import (
     RuntimeCapabilities,
     check_runtime_dependencies,
 )
+from .export import document_text, oriented_image, page_png, pdf_chunks, printable_pages
 from .i18n import _, available_interface_languages, set_interface_language
 from .model import Document, Page
 from .page_ready import PageReadyEmitter
 from .pipeline import PipelineError, ScannerSelectionRequired, ScanOptions, ScanPipeline
+from .pnm import to_display_samples
+from .printing import PagePrinter
 from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
 from .settings import AppSettings, effective_interface_language
 
@@ -36,17 +41,21 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         settings: AppSettings,
         capabilities: RuntimeCapabilities,
         executor: ThreadPoolExecutor,
+        image_executor: ThreadPoolExecutor,
     ) -> None:
         super().__init__()
         self.set_application(application)
         self.set_title(APPLICATION_NAME)
-        self.set_default_size(900, 620)
+        self.set_default_size(1200, 620)
 
         self.document = Document()
         self.page_ready = page_ready
         self.settings = settings
         self.capabilities = capabilities
         self.executor = executor
+        self.image_executor = image_executor
+        self._preview_key: tuple[str, str, int] | None = None
+        self._printers: list[PagePrinter] = []
         self.pipeline = ScanPipeline()
         self._session_device = ""
         self._scan_in_progress = False
@@ -96,10 +105,24 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         text_scroller.set_vexpand(True)
         self._remove_scroller_from_focus_chain(text_scroller)
 
+        self.preview = Gtk.Picture()
+        self.preview.set_content_fit(Gtk.ContentFit.CONTAIN)
+        self.preview.set_can_shrink(True)
+        self.preview.set_focusable(False)
+        self.preview.set_size_request(240, -1)
+
+        detail_split = Gtk.Paned()
+        detail_split.set_orientation(Gtk.Orientation.HORIZONTAL)
+        detail_split.set_start_child(text_scroller)
+        detail_split.set_end_child(self.preview)
+        detail_split.set_position(520)
+        detail_split.set_shrink_start_child(False)
+        detail_split.set_shrink_end_child(False)
+
         split = Gtk.Paned()
         split.set_orientation(Gtk.Orientation.HORIZONTAL)
         split.set_start_child(page_scroller)
-        split.set_end_child(text_scroller)
+        split.set_end_child(detail_split)
         split.set_position(250)
         split.set_shrink_start_child(False)
 
@@ -116,10 +139,15 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         page_menu.append(_("Rotate Left"), "win.rotate-left")
         page_menu.append(_("Rotate Right"), "win.rotate-right")
         page_menu.append(_("Remove Selected Page"), "win.remove-selected")
+        page_menu.append(_("Save Page as PNG…"), "win.save-png")
+        page_menu.append(_("Print Page…"), "win.print-page")
 
         document_menu = Gio.Menu()
         document_menu.append(_("Remove Last Page"), "win.remove-last")
         document_menu.append(_("Clear Document…"), "win.clear-document")
+        document_menu.append(_("Export Text…"), "win.export-text")
+        document_menu.append(_("Export Images as PDF…"), "win.export-pdf")
+        document_menu.append(_("Print Document…"), "win.print-document")
 
         application_menu = Gio.Menu()
         application_menu.append(_("Preferences"), "app.preferences")
@@ -139,7 +167,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         toolbar_view = Adw.ToolbarView()
         toolbar_view.set_content(split)
         toolbar_view.add_top_bar(header)
-        self.set_content(toolbar_view)
+        self.toast_overlay = Adw.ToastOverlay()
+        self.toast_overlay.set_child(toolbar_view)
+        self.set_content(self.toast_overlay)
 
         self._actions: dict[str, Gio.SimpleAction] = {}
         self._add_action("scan", self._on_scan)
@@ -151,6 +181,11 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._add_action("remove-selected", self._on_remove_selected)
         self._add_action("remove-last", self._on_remove_last)
         self._add_action("clear-document", self._on_clear_document)
+        self._add_action("export-text", self._on_export_text)
+        self._add_action("save-png", self._on_save_png)
+        self._add_action("export-pdf", self._on_export_pdf)
+        self._add_action("print-page", self._on_print_page)
+        self._add_action("print-document", self._on_print_document)
         self._update_action_states()
 
     @staticmethod
@@ -386,6 +421,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         caret_offset = min(max(page.caret_offset, 0), text_buffer.get_char_count())
         text_buffer.place_cursor(text_buffer.get_iter_at_offset(caret_offset))
         self._loading_text = False
+        self._update_preview()
 
     def _on_switch_pane(
         self,
@@ -427,6 +463,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.text_view.get_buffer().set_text("")
         self.text_view.set_sensitive(False)
         self._loading_text = False
+        self._update_preview()
 
     def _on_move_up(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
         self._move_selected(-1)
@@ -531,6 +568,13 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         has_page = self.document.selected_page is not None
         has_pages = bool(self.document.pages)
         selected_index = self.document.selected_index
+        has_page_image = has_page and bool(self.document.selected_page.original_image_path)
+        has_images = bool(printable_pages(self.document.pages))
+        self._actions["export-text"].set_enabled(has_pages)
+        self._actions["save-png"].set_enabled(has_page_image)
+        self._actions["print-page"].set_enabled(has_page_image)
+        self._actions["export-pdf"].set_enabled(has_images)
+        self._actions["print-document"].set_enabled(has_images)
         self._actions["remove-selected"].set_enabled(has_page)
         self._actions["remove-last"].set_enabled(has_pages)
         self._actions["clear-document"].set_enabled(has_pages)
@@ -594,6 +638,238 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 
         self.page_list.select_row(selected_row)
         self._updating_page_list = False
+        self._update_preview()
+
+    def _update_preview(self) -> None:
+        """Show the selected original with its current orientation, never focusable."""
+
+        page = self.document.selected_page
+        if page is None or not page.original_image_path:
+            self._preview_key = None
+            self.preview.set_paintable(None)
+            self.preview.set_alternative_text(None)
+            return
+        self.preview.set_alternative_text(
+            _("Image of page {position} of {total}, orientation {degrees} degrees").format(
+                position=self.document.selected_index + 1,
+                total=len(self.document.pages),
+                degrees=page.orientation,
+            )
+        )
+        key = (page.id, page.original_image_path, page.orientation)
+        if key == self._preview_key:
+            return
+        self._preview_key = key
+        future = self.image_executor.submit(_preview_samples, replace(page))
+        future.add_done_callback(
+            lambda completed: GLib.idle_add(self._on_preview_ready, key, completed)
+        )
+
+    def _on_preview_ready(
+        self,
+        key: tuple[str, str, int],
+        future: Future[tuple[int, int, int, bytes]],
+    ) -> bool:
+        if key != self._preview_key:
+            return GLib.SOURCE_REMOVE
+        try:
+            width, height, channels, samples = future.result()
+        except Exception:
+            self.preview.set_paintable(None)
+            return GLib.SOURCE_REMOVE
+        memory_format = (
+            Gdk.MemoryFormat.R8G8B8 if channels == 3 else Gdk.MemoryFormat.G8
+        )
+        self.preview.set_paintable(
+            Gdk.MemoryTexture.new(
+                width, height, memory_format, GLib.Bytes.new(samples), width * channels
+            )
+        )
+        return GLib.SOURCE_REMOVE
+
+    def _choose_destination(
+        self,
+        title: str,
+        initial_name: str,
+        filter_name: str,
+        mime_type: str,
+        chosen: Callable[[Gio.File], None],
+    ) -> None:
+        focus = self.get_focus()
+        file_filter = Gtk.FileFilter()
+        file_filter.set_name(filter_name)
+        file_filter.add_mime_type(mime_type)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(file_filter)
+        dialog = Gtk.FileDialog()
+        dialog.set_title(title)
+        dialog.set_modal(True)
+        dialog.set_initial_name(initial_name)
+        dialog.set_filters(filters)
+        dialog.set_default_filter(file_filter)
+
+        def finished(file_dialog: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+            try:
+                destination = file_dialog.save_finish(result)
+            except GLib.Error:
+                destination = None
+            self._restore_focus(focus)
+            if destination is not None:
+                chosen(destination)
+
+        dialog.save(self, None, finished)
+
+    def _restore_focus(self, widget: Gtk.Widget | None) -> None:
+        if widget is not None and widget.get_root() is self and widget.is_sensitive():
+            widget.grab_focus()
+
+    def _write_file(
+        self,
+        destination: Gio.File,
+        produce: Callable[[], Iterable[bytes]],
+        success_message: str,
+        failure_heading: str,
+    ) -> None:
+        name = destination.get_basename() or destination.get_uri()
+
+        def write() -> None:
+            stream = destination.replace(
+                None, False, Gio.FileCreateFlags.REPLACE_DESTINATION, None
+            )
+            try:
+                for chunk in produce():
+                    stream.write_all(chunk, None)
+            except BaseException:
+                # Closing through a cancelled cancellable keeps any existing file.
+                cancellable = Gio.Cancellable()
+                cancellable.cancel()
+                try:
+                    stream.close(cancellable)
+                except GLib.Error:
+                    pass
+                raise
+            stream.close(None)
+
+        def done(future: Future[None]) -> bool:
+            try:
+                future.result()
+            except GLib.Error as error:
+                self._show_export_error(failure_heading, error.message)
+            except Exception as error:
+                self._show_export_error(failure_heading, str(error))
+            else:
+                self.toast_overlay.add_toast(
+                    Adw.Toast.new(success_message.format(name=name))
+                )
+            return GLib.SOURCE_REMOVE
+
+        future = self.image_executor.submit(write)
+        future.add_done_callback(lambda completed: GLib.idle_add(done, completed))
+
+    def _show_export_error(self, heading: str, detail: str) -> None:
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(heading)
+        dialog.set_body(detail)
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present(self)
+
+    def _selected_image_page(self) -> Page | None:
+        page = self.document.selected_page
+        return replace(page) if page is not None and page.original_image_path else None
+
+    def _on_export_text(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        if not self.document.pages:
+            return
+        text = document_text(self.document.pages)
+        self._choose_destination(
+            _("Export Text"),
+            _("document.txt"),
+            _("Text files"),
+            "text/plain",
+            lambda destination: self._write_file(
+                destination,
+                lambda: (text.encode("utf-8"),),
+                _("Text exported to {name}"),
+                _("Text Export Failed"),
+            ),
+        )
+
+    def _on_save_png(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        page = self._selected_image_page()
+        if page is None:
+            return
+        self._choose_destination(
+            _("Save Page as PNG"),
+            _("page-{position}.png").format(position=self.document.selected_index + 1),
+            _("PNG images"),
+            "image/png",
+            lambda destination: self._write_file(
+                destination,
+                lambda: (page_png(page),),
+                _("Image saved to {name}"),
+                _("Image Could Not Be Saved"),
+            ),
+        )
+
+    def _on_export_pdf(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        pages = tuple(replace(page) for page in printable_pages(self.document.pages))
+        if not pages:
+            return
+        self._choose_destination(
+            _("Export Images as PDF"),
+            _("document.pdf"),
+            _("PDF documents"),
+            "application/pdf",
+            lambda destination: self._write_file(
+                destination,
+                lambda: pdf_chunks(pages),
+                _("PDF exported to {name}"),
+                _("PDF Export Failed"),
+            ),
+        )
+
+    def _on_print_page(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        page = self._selected_image_page()
+        if page is not None:
+            self._print((page,), _("ScanOCR page"))
+
+    def _on_print_document(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        pages = tuple(replace(page) for page in printable_pages(self.document.pages))
+        if pages:
+            self._print(pages, _("ScanOCR document"))
+
+    def _print(self, pages: tuple[Page, ...], job_name: str) -> None:
+        focus = self.get_focus()
+
+        def failed(detail: str) -> None:
+            self._show_export_error(_("Printing Failed"), detail)
+
+        def finished(printer: PagePrinter) -> None:
+            if printer in self._printers:
+                self._printers.remove(printer)
+            self._restore_focus(focus)
+
+        printer = PagePrinter(pages, self.image_executor, job_name, failed, finished)
+        self._printers.append(printer)
+        printer.run(self)
+
+
+def _preview_samples(page: Page) -> tuple[int, int, int, bytes]:
+    image = oriented_image(page)
+    channels, samples = to_display_samples(image)
+    return image.width, image.height, channels, samples
 
 
 def _language_name(code: str) -> str:
@@ -834,6 +1110,10 @@ class ScanOCRApplication(Adw.Application):
         self.settings: AppSettings | None = None
         self.capabilities: RuntimeCapabilities | None = None
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="scanocr")
+        # Previews and exports must not wait behind a long scan.
+        self.image_executor = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="scanocr-image"
+        )
         self._dependency_window: Adw.ApplicationWindow | None = None
 
     def do_startup(self) -> None:
@@ -856,6 +1136,11 @@ class ScanOCRApplication(Adw.Application):
         self.set_accels_for_action("win.move-down", ["<Alt>Down"])
         self.set_accels_for_action("win.rotate-left", ["<Alt>Left"])
         self.set_accels_for_action("win.rotate-right", ["<Alt>Right"])
+        self.set_accels_for_action("win.export-text", ["<Control>s"])
+        self.set_accels_for_action("win.save-png", ["<Control><Shift>s"])
+        self.set_accels_for_action("win.export-pdf", ["<Control><Shift>e"])
+        self.set_accels_for_action("win.print-page", ["<Control>p"])
+        self.set_accels_for_action("win.print-document", ["<Control><Shift>p"])
         self.set_accels_for_action("app.quit", ["<Control>q"])
         self.set_accels_for_action("app.shortcuts", ["<Control>question"])
 
@@ -896,6 +1181,11 @@ class ScanOCRApplication(Adw.Application):
                 "Move page: Alt+Up / Alt+Down\n"
                 "Rotate page: Alt+Left / Alt+Right\n"
                 "Remove selected page: Delete\n"
+                "Export text: Ctrl+S\n"
+                "Save page as PNG: Ctrl+Shift+S\n"
+                "Export images as PDF: Ctrl+Shift+E\n"
+                "Print page: Ctrl+P\n"
+                "Print document: Ctrl+Shift+P\n"
                 "Quit: Ctrl+Q"
             )
         )
@@ -927,6 +1217,7 @@ class ScanOCRApplication(Adw.Application):
                 self.settings,
                 self.capabilities,
                 self.executor,
+                self.image_executor,
             )
         window.present()
 
@@ -964,6 +1255,7 @@ class ScanOCRApplication(Adw.Application):
 
     def do_shutdown(self) -> None:
         self.executor.shutdown(wait=False, cancel_futures=True)
+        self.image_executor.shutdown(wait=False, cancel_futures=True)
         if self.page_ready is not None:
             self.page_ready.close()
             self.page_ready = None

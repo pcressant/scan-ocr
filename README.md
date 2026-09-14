@@ -2,7 +2,16 @@
 
 ScanOCR is a small accessible GNOME application which acquires one flatbed page
 through SANE, detects its orientation, preprocesses it, and recognizes its text.
-It deliberately does not implement ADF, duplex, PDF import, or printing yet.
+It deliberately does not implement ADF, duplex, or PDF import yet.
+
+The corrected text of all pages can be exported to one UTF-8 text file, with a
+form feed between pages. The selected page image can be saved as PNG, all page
+images can be exported to one PDF, and the selected page or the whole document
+can be printed. Images are always produced from the untouched original with the
+page's current `orientation`, so a manual rotation is visible in the preview
+beside the text and in every exported or printed image. PDF pages and printed
+images keep their scanned physical size; printing only shrinks an image larger
+than the paper. Rotating a page does not run OCR again.
 
 The application preserves the phase-one accessibility design:
 

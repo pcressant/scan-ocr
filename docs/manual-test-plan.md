@@ -215,3 +215,30 @@ In controlled launch environments, hide each mandatory command and the English
 Tesseract data in turn, then hide several together. The accessible startup
 dialog must list every problem at once and expose Quit. Hiding only the CUPS
 `lp` client must not prevent startup, scanning, OCR, editing, or saving.
+
+## 13. Preview, export, and printing
+
+1. Scan a text-heavy sheet placed upside down with Automatic Orientation
+   disabled. Confirm that the image preview beside the text is upside down.
+2. Press Alt+Right twice. Confirm that the preview turns immediately, the row
+   description reports 180 degrees, and the preview alternative text reports
+   the same page position and orientation.
+3. Press Tab and F6 through the interface. Confirm that the preview and the new
+   split handle never become focus stops and the page/text cycle is unchanged.
+4. Press Ctrl+S. Confirm that the standard save dialog is announced with the
+   `document.txt` name, cancel it, and confirm that no file is created and focus
+   returns to its previous widget. Save again and open the file: every page's
+   corrected text appears in list order with a form feed between pages.
+5. Press Ctrl+Shift+S and save `page-N.png`. Confirm that the image opens
+   upright, and that the success toast is announced by Orca.
+6. Press Ctrl+Shift+E and save `document.pdf`. Confirm one PDF page per image,
+   every page upright, and the scanned physical size. An identity card scanned at
+   any resolution must measure about 85.6 × 54 mm in the PDF viewer at 100 %.
+7. Press Ctrl+P, then Ctrl+Shift+P. Confirm that the print dialog is fully
+   keyboard operable, that its preview and the printed sheets are upright, and
+   that the identity card is printed at its real size.
+8. Make the destination unwritable, or remove a scanned original from the
+   temporary directory, and repeat an export. An accessible alert must describe
+   the failure and any existing destination file must be preserved.
+9. Without any configured printer or CUPS, confirm that scanning, OCR, editing,
+   text/PNG/PDF export, and the print-to-file destination remain usable.
