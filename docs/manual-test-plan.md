@@ -242,3 +242,30 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
    the failure and any existing destination file must be preserved.
 9. Without any configured printer or CUPS, confirm that scanning, OCR, editing,
    text/PNG/PDF export, and the print-to-file destination remain usable.
+
+## 14. Image context menu and default printer
+
+1. With a page selected, secondary-click the image preview. Confirm that the
+   menu offers Rotation, Open, Print…, and Save…
+2. Open Rotation. Confirm four radio items, 0°, 90°, 180°, and 270°, with the
+   current orientation checked and announced as checked by Orca. Choose 180°
+   and confirm that the preview turns and the row description reports
+   180 degrees. Press Alt+Right and confirm that the menu now checks 270°.
+3. Focus a page row and press the Menu key, then Shift+F10. Confirm that the
+   same menu opens each time, is fully keyboard operable, and that Escape or
+   choosing an item returns focus to the selected row, including after a
+   rotation.
+4. Confirm that Tab and F6 still never stop on the preview.
+5. Choose Open. Confirm that the default image application shows the page
+   upright. Choose Print… and Save… and confirm they behave like Ctrl+P and
+   Ctrl+Shift+S.
+6. Open Preferences. Confirm that the Printing group lists System Default and
+   the real printers (not Print to File) without freezing keyboard access.
+   Choose a printer, close and reopen Preferences, and confirm it is still
+   selected. Print and confirm it is preselected in the print dialog.
+7. Turn that printer off or remove its queue. Reopen Preferences: the row must
+   show "Unavailable printer: …" with an explanatory subtitle. Print: an
+   accessible alert must report the unavailable printer; Continue opens the
+   print dialog to choose another printer and Cancel returns focus. The stored
+   preference must not change.
+8. Choose System Default and confirm the print dialog opens directly.

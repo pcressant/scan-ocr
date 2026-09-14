@@ -13,6 +13,15 @@ beside the text and in every exported or printed image. PDF pages and printed
 images keep their scanned physical size; printing only shrinks an image larger
 than the paper. Rotating a page does not run OCR again.
 
+A context menu on the page image offers Rotation (0°, 90°, 180°, or 270°, with
+the current orientation checked), Open, Print, and Save. It opens with a
+secondary click on the preview, or with the Menu key or Shift+F10 on a page in
+the list, because the preview is never a keyboard focus stop. Open writes an
+upright temporary PNG and passes it to the default image application; changes
+made there are not imported back. Preferences can name a default printer, which
+is preselected in the print dialog. When that printer is no longer available,
+ScanOCR says so before opening the dialog, and the preference is kept.
+
 The application preserves the phase-one accessibility design:
 
 - a GTK- and Orca-independent `Document`/`Page` model;

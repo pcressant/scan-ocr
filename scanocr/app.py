@@ -23,9 +23,9 @@ from .model import Document, Page
 from .page_ready import PageReadyEmitter
 from .pipeline import PipelineError, ScannerSelectionRequired, ScanOptions, ScanPipeline
 from .pnm import to_display_samples
-from .printing import PagePrinter
+from .printing import PagePrinter, PrinterDiscovery
 from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
-from .settings import AppSettings, effective_interface_language
+from .settings import AppSettings, effective_interface_language, effective_printer
 
 _NEW_PAGE_READY_ATTEMPTS = 40
 _NEW_PAGE_READY_RETRY_MS = 25
@@ -56,6 +56,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.image_executor = image_executor
         self._preview_key: tuple[str, str, int] | None = None
         self._printers: list[PagePrinter] = []
+        self._printer_discoveries: list[PrinterDiscovery] = []
         self.pipeline = ScanPipeline()
         self._session_device = ""
         self._scan_in_progress = False
@@ -110,6 +111,10 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.preview.set_can_shrink(True)
         self.preview.set_focusable(False)
         self.preview.set_size_request(240, -1)
+        preview_click = Gtk.GestureClick()
+        preview_click.set_button(Gdk.BUTTON_SECONDARY)
+        preview_click.connect("pressed", self._on_preview_secondary_click)
+        self.preview.add_controller(preview_click)
 
         detail_split = Gtk.Paned()
         detail_split.set_orientation(Gtk.Orientation.HORIZONTAL)
@@ -149,6 +154,19 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         document_menu.append(_("Export Images as PDF…"), "win.export-pdf")
         document_menu.append(_("Print Document…"), "win.print-document")
 
+        rotation_menu = Gio.Menu()
+        for degrees in (0, 90, 180, 270):
+            item = Gio.MenuItem.new(_("{degrees}°").format(degrees=degrees), None)
+            item.set_action_and_target_value(
+                "win.orientation", GLib.Variant.new_int32(degrees)
+            )
+            rotation_menu.append_item(item)
+        self.image_menu = Gio.Menu()
+        self.image_menu.append_submenu(_("Rotation"), rotation_menu)
+        self.image_menu.append(_("Open"), "win.open-image")
+        self.image_menu.append(_("Print…"), "win.print-page")
+        self.image_menu.append(_("Save…"), "win.save-png")
+
         application_menu = Gio.Menu()
         application_menu.append(_("Preferences"), "app.preferences")
         application_menu.append(_("Keyboard Shortcuts"), "app.shortcuts")
@@ -186,6 +204,14 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._add_action("export-pdf", self._on_export_pdf)
         self._add_action("print-page", self._on_print_page)
         self._add_action("print-document", self._on_print_document)
+        self._add_action("open-image", self._on_open_image)
+        orientation = Gio.SimpleAction.new_stateful(
+            "orientation", GLib.VariantType.new("i"), GLib.Variant.new_int32(0)
+        )
+        orientation.connect("change-state", self._on_orientation_change_state)
+        self.add_action(orientation)
+        self._actions["orientation"] = orientation
+        self._image_popover: Gtk.PopoverMenu | None = None
         self._update_action_states()
 
     @staticmethod
@@ -385,7 +411,69 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         if keyval == Gdk.KEY_Delete and modifiers == 0:
             self._on_remove_selected(None, None)
             return True
+        if (keyval == Gdk.KEY_Menu and modifiers == 0) or (
+            keyval == Gdk.KEY_F10 and modifiers == Gdk.ModifierType.SHIFT_MASK
+        ):
+            row = self.page_list.get_selected_row()
+            if row is None or self._selected_image_page() is None:
+                return False
+            valid, bounds = row.compute_bounds(self.page_list)
+            rectangle = Gdk.Rectangle()
+            if valid:
+                rectangle.x = int(bounds.get_x())
+                rectangle.y = int(bounds.get_y())
+                rectangle.width = int(bounds.get_width())
+                rectangle.height = int(bounds.get_height())
+            self._popup_image_menu(self.page_list, rectangle, focus_row=True)
+            return True
         return False
+
+    def _on_preview_secondary_click(
+        self, gesture: Gtk.GestureClick, _presses: int, x: float, y: float
+    ) -> None:
+        if self._selected_image_page() is None:
+            return
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        rectangle = Gdk.Rectangle()
+        rectangle.x, rectangle.y, rectangle.width, rectangle.height = int(x), int(y), 1, 1
+        self._popup_image_menu(self.preview, rectangle, focus_row=False)
+
+    def _popup_image_menu(
+        self, parent: Gtk.Widget, rectangle: Gdk.Rectangle, focus_row: bool
+    ) -> None:
+        """Open the image menu on a widget that list rebuilds never destroy."""
+
+        if self._image_popover is not None:
+            self._image_popover.popdown()
+        focus = self.get_focus()
+        popover = Gtk.PopoverMenu.new_from_model(self.image_menu)
+        popover.set_parent(parent)
+        popover.set_has_arrow(False)
+        popover.set_pointing_to(rectangle)
+
+        def restore() -> bool:
+            popover.unparent()
+            if self._image_popover is popover:
+                self._image_popover = None
+            if focus_row:
+                self._focus_selected_row()
+            else:
+                self._restore_focus(focus)
+            return GLib.SOURCE_REMOVE
+
+        popover.connect("closed", lambda _popover: GLib.idle_add(restore))
+        self._image_popover = popover
+        popover.popup()
+
+    def _on_orientation_change_state(
+        self, action: Gio.SimpleAction, value: GLib.Variant
+    ) -> None:
+        degrees = value.get_int32()
+        if degrees not in (0, 90, 180, 270):
+            return
+        if self.document.set_selected_orientation(degrees):
+            self._rebuild_page_list()
+        self._update_action_states()
 
     def _on_text_changed(self, text_buffer: Gtk.TextBuffer) -> None:
         if self._loading_text or self.document.selected_page is None:
@@ -580,6 +668,11 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._actions["clear-document"].set_enabled(has_pages)
         self._actions["rotate-left"].set_enabled(has_page)
         self._actions["rotate-right"].set_enabled(has_page)
+        self._actions["open-image"].set_enabled(has_page_image)
+        self._actions["orientation"].set_enabled(has_page)
+        self._actions["orientation"].set_state(
+            GLib.Variant.new_int32(self.document.selected_page.orientation if has_page else 0)
+        )
         self._actions["move-up"].set_enabled(selected_index is not None and selected_index > 0)
         self._actions["move-down"].set_enabled(
             selected_index is not None and selected_index < len(self.document.pages) - 1
@@ -850,8 +943,40 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         if pages:
             self._print(pages, _("ScanOCR document"))
 
+    def _on_open_image(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        page = self._selected_image_page()
+        if page is None:
+            return
+        destination = self.pipeline.work_directory / f"{page.id}-{page.orientation}.png"
+
+        def write() -> None:
+            destination.write_bytes(page_png(page))
+
+        def written(future: Future[None]) -> bool:
+            try:
+                future.result()
+            except Exception as error:
+                self._show_export_error(_("Image Could Not Be Opened"), str(error))
+                return GLib.SOURCE_REMOVE
+            launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(str(destination)))
+            launcher.launch(self, None, launched)
+            return GLib.SOURCE_REMOVE
+
+        def launched(launcher: Gtk.FileLauncher, result: Gio.AsyncResult) -> None:
+            try:
+                launcher.launch_finish(result)
+            except GLib.Error as error:
+                if not error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
+                    self._show_export_error(_("Image Could Not Be Opened"), error.message)
+
+        future = self.image_executor.submit(write)
+        future.add_done_callback(lambda completed: GLib.idle_add(written, completed))
+
     def _print(self, pages: tuple[Page, ...], job_name: str) -> None:
         focus = self.get_focus()
+        configured = self.settings.printer
 
         def failed(detail: str) -> None:
             self._show_export_error(_("Printing Failed"), detail)
@@ -861,9 +986,51 @@ class ScanOCRWindow(Adw.ApplicationWindow):
                 self._printers.remove(printer)
             self._restore_focus(focus)
 
-        printer = PagePrinter(pages, self.image_executor, job_name, failed, finished)
-        self._printers.append(printer)
-        printer.run(self)
+        def start(printer_name: str) -> None:
+            printer = PagePrinter(
+                pages, self.image_executor, job_name, failed, finished, printer_name
+            )
+            self._printers.append(printer)
+            printer.run(self)
+
+        if not configured:
+            start("")
+            return
+
+        available: list[str] = []
+
+        def found(name: str, _label: str) -> bool:
+            available.append(name)
+            return name == configured
+
+        def discovered() -> None:
+            self._printer_discoveries.remove(discovery)
+            printer_name, unavailable = effective_printer(configured, available)
+            if not unavailable:
+                start(printer_name)
+                return
+            dialog = Adw.AlertDialog()
+            dialog.set_heading(_("Default Printer Unavailable"))
+            dialog.set_body(
+                _(
+                    "The default printer {printer} is not available. "
+                    "Choose another printer in the print dialog."
+                ).format(printer=configured)
+            )
+            dialog.add_response("cancel", _("Cancel"))
+            dialog.add_response("continue", _("Continue"))
+            dialog.set_default_response("continue")
+            dialog.set_close_response("cancel")
+            dialog.connect(
+                "response",
+                lambda _dialog, response: start("")
+                if response == "continue"
+                else self._restore_focus(focus),
+            )
+            dialog.present(self)
+
+        discovery = PrinterDiscovery(found, discovered)
+        self._printer_discoveries.append(discovery)
 
 
 def _preview_samples(page: Page) -> tuple[int, int, int, bytes]:
@@ -965,6 +1132,26 @@ class PreferencesDialog(Adw.PreferencesDialog):
         ocr_group.add(auto_orientation)
         page.add(ocr_group)
 
+        printing_group = Adw.PreferencesGroup()
+        printing_group.set_title(_("Printing"))
+        self.printer_row = Adw.ComboRow()
+        self.printer_row.set_title(_("Default Printer"))
+        self._configured_printer = settings.printer
+        self._printer_values = [""]
+        printer_labels = [_("System Default")]
+        if self._configured_printer:
+            self._printer_values.append(self._configured_printer)
+            printer_labels.append(self._configured_printer)
+        self._printer_labels = Gtk.StringList.new(printer_labels)
+        self._updating_printer = True
+        self.printer_row.set_model(self._printer_labels)
+        self.printer_row.set_selected(len(self._printer_values) - 1)
+        self._updating_printer = False
+        self.printer_row.set_subtitle(_("Searching for printers…"))
+        self.printer_row.connect("notify::selected", self._on_printer_selected)
+        printing_group.add(self.printer_row)
+        page.add(printing_group)
+
         interface_group = Adw.PreferencesGroup()
         interface_group.set_title(_("Interface"))
         interface_row = Adw.ComboRow()
@@ -991,6 +1178,11 @@ class PreferencesDialog(Adw.PreferencesDialog):
         page.add(interface_group)
 
         self.add(page)
+        self._discovered_printers: list[str] = []
+        self._printer_discovery = PrinterDiscovery(
+            self._on_printer_found, self._on_printers_discovered
+        )
+        self.connect("closed", lambda _dialog: self._printer_discovery.stop())
         future = executor.submit(discover_scanners)
         future.add_done_callback(
             lambda completed: GLib.idle_add(self._on_scanners_discovered, completed)
@@ -1025,6 +1217,43 @@ class PreferencesDialog(Adw.PreferencesDialog):
         if preferred and any(device.device_id == preferred for device in devices):
             self._load_capabilities(preferred)
         return GLib.SOURCE_REMOVE
+
+    def _on_printer_found(self, name: str, label: str) -> bool:
+        self._discovered_printers.append(name)
+        if name in self._printer_values:
+            if name == self._configured_printer:
+                self._set_printer_label(self._printer_values.index(name), label)
+            return False
+        self._printer_values.append(name)
+        self._printer_labels.append(label)
+        return False
+
+    def _on_printers_discovered(self) -> None:
+        configured = self._configured_printer
+        _printer, unavailable = effective_printer(configured, self._discovered_printers)
+        if unavailable:
+            self._set_printer_label(
+                1, _("Unavailable printer: {printer}").format(printer=configured)
+            )
+            self.printer_row.set_subtitle(_("The default printer is not available"))
+        elif not self._discovered_printers:
+            self.printer_row.set_subtitle(_("No printers were found"))
+        else:
+            self.printer_row.set_subtitle("")
+
+    def _set_printer_label(self, index: int, label: str) -> None:
+        selected = self.printer_row.get_selected()
+        self._updating_printer = True
+        self._printer_labels.splice(index, 1, [label])
+        self.printer_row.set_selected(selected)
+        self._updating_printer = False
+
+    def _on_printer_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        if self._updating_printer:
+            return
+        selected = row.get_selected()
+        if selected != Gtk.INVALID_LIST_POSITION and selected < len(self._printer_values):
+            self.settings.printer = self._printer_values[selected]
 
     def _on_scanner_selected(self, row: Adw.ComboRow, _property: object) -> None:
         if self._updating_scanner:

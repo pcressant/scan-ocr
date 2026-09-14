@@ -368,6 +368,55 @@ msgstr "Document ScanOCR"
 msgid "Printing Failed"
 msgstr "Échec de l’impression"
 
+msgid "{degrees}°"
+msgstr "{degrees}°"
+
+msgid "Rotation"
+msgstr "Rotation"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Print…"
+msgstr "Imprimer…"
+
+msgid "Save…"
+msgstr "Enregistrer…"
+
+msgid "Image Could Not Be Opened"
+msgstr "Impossible d’ouvrir l’image"
+
+msgid "Default Printer Unavailable"
+msgstr "Imprimante par défaut indisponible"
+
+msgid ""
+"The default printer {printer} is not available. Choose another printer in "
+"the print dialog."
+msgstr ""
+"L’imprimante par défaut {printer} n’est pas disponible. Choisissez une autre "
+"imprimante dans la boîte d’impression."
+
+msgid "Continue"
+msgstr "Continuer"
+
+msgid "Printing"
+msgstr "Impression"
+
+msgid "Default Printer"
+msgstr "Imprimante par défaut"
+
+msgid "Searching for printers…"
+msgstr "Recherche des imprimantes…"
+
+msgid "Unavailable printer: {printer}"
+msgstr "Imprimante indisponible : {printer}"
+
+msgid "The default printer is not available"
+msgstr "L’imprimante par défaut n’est pas disponible"
+
+msgid "No printers were found"
+msgstr "Aucune imprimante trouvée"
+
 #: scanocr/app.py:915
 msgid "Application startup was not initialized"
 msgstr "Le démarrage de l’application n’a pas été initialisé"
