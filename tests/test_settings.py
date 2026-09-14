@@ -1,6 +1,11 @@
 import unittest
 
-from scanocr.settings import AppSettings, SCHEMA_ID, effective_interface_language
+from scanocr.settings import (
+    AppSettings,
+    SCHEMA_ID,
+    effective_interface_language,
+    effective_printer,
+)
 
 try:
     from gi.repository import Gio
@@ -17,6 +22,7 @@ class MemoryBackend:
         "ocr-language": "eng",
         "preprocess": True,
         "auto-orientation": True,
+        "printer": "",
     }
 
     def __init__(self, values=None):
@@ -62,9 +68,23 @@ class SettingsTests(unittest.TestCase):
         first = AppSettings(Gio.Settings.new_full(schema, backend, None))
         first.ocr_language = "fra"
         first.scan_resolution = 600
+        self.assertEqual(first.printer, "")
+        first.printer = "Office_Printer"
         second = AppSettings(Gio.Settings.new_full(schema, backend, None))
         self.assertEqual(second.ocr_language, "fra")
         self.assertEqual(second.scan_resolution, 600)
+        self.assertEqual(second.printer, "Office_Printer")
+
+    def test_printer_preference_persists(self):
+        backend = MemoryBackend()
+        self.assertEqual(AppSettings(backend).printer, "")
+        AppSettings(backend).printer = "Office_Printer"
+        self.assertEqual(AppSettings(backend).printer, "Office_Printer")
+
+    def test_effective_printer(self):
+        self.assertEqual(effective_printer("", ("A", "B")), ("", False))
+        self.assertEqual(effective_printer("B", ("A", "B")), ("B", False))
+        self.assertEqual(effective_printer("Gone", ("A", "B")), ("", True))
 
     def test_available_configured_ocr_language_is_used(self):
         settings = AppSettings(MemoryBackend({"ocr-language": "fra"}))

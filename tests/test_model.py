@@ -106,6 +106,17 @@ class DocumentTests(unittest.TestCase):
         self.assertTrue(self.document.rotate_selected_left())
         self.assertEqual(self.document.selected_page.orientation, 270)
 
+    def test_set_selected_orientation(self) -> None:
+        for degrees in (90, 180, 270, 0):
+            with self.subTest(degrees=degrees):
+                self.assertTrue(self.document.set_selected_orientation(degrees))
+                self.assertEqual(self.document.selected_page.orientation, degrees)
+        self.assertFalse(self.document.set_selected_orientation(0))
+        for invalid in (45, 360, -90):
+            with self.assertRaises(ValueError):
+                self.document.set_selected_orientation(invalid)
+        self.assertFalse(Document().set_selected_orientation(90))
+
     def test_edited_text_stays_with_page(self) -> None:
         edited_page = self.document.select("page-2")
         edited_page.text = "Corrected OCR text"

@@ -31,5 +31,10 @@
       <default>true</default>
       <summary>Detect page orientation automatically</summary>
     </key>
+    <key name="printer" type="s">
+      <default>''</default>
+      <summary>Preferred printer</summary>
+      <description>An empty value uses the system default printer.</description>
+    </key>
   </schema>
 </schemalist>

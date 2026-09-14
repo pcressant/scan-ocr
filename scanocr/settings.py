@@ -82,10 +82,28 @@ class AppSettings:
     def auto_orientation(self, value: bool) -> None:
         self._settings.set_boolean("auto-orientation", value)
 
+    @property
+    def printer(self) -> str:
+        return self._settings.get_string("printer")
+
+    @printer.setter
+    def printer(self, value: str) -> None:
+        self._settings.set_string("printer", value)
+
     def effective_ocr_language(self, available: Iterable[str]) -> str:
         available_set = set(available)
         configured = self.ocr_language
         return configured if configured in available_set else "eng"
+
+
+def effective_printer(configured: str, available: Iterable[str]) -> tuple[str, bool]:
+    """Return the printer to preselect and whether the configured one is missing."""
+
+    if not configured:
+        return "", False
+    if configured in set(available):
+        return configured, False
+    return "", True
 
 
 def system_language_candidates() -> tuple[str, ...]:

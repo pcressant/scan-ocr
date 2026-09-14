@@ -42,6 +42,56 @@ def cairo_rgb24(page: Page) -> tuple[bytearray, int, int, int]:
     return data, image.width, image.height, stride
 
 
+class PrinterDiscovery:
+    """Asynchronous listing of real printers, bounded by a main-loop timeout."""
+
+    def __init__(
+        self,
+        on_found: Callable[[str, str], bool],
+        on_finished: Callable[[], None],
+        timeout_ms: int = 3000,
+    ) -> None:
+        self._on_found = on_found
+        self._on_finished = on_finished
+        self._active = True
+        self._timeout_id = GLib.timeout_add(timeout_ms, self._on_timeout)
+        Gtk.enumerate_printers(self._on_printer, False)
+
+    def stop(self) -> None:
+        """Stop without reporting completion."""
+
+        if self._active:
+            self._active = False
+            GLib.source_remove(self._timeout_id)
+
+    def _on_printer(self, printer: Gtk.Printer, *_data: object) -> bool:
+        if not self._active:
+            return True
+        if printer.is_virtual():
+            return False
+        name = printer.get_name()
+        # on_found returns True when the caller needs no further printers.
+        if self._on_found(name, printer.get_description() or name):
+            self._finish()
+            return True
+        return False
+
+    def _on_timeout(self) -> bool:
+        self._timeout_id = 0
+        if self._active:
+            self._active = False
+            self._on_finished()
+        return GLib.SOURCE_REMOVE
+
+    def _finish(self) -> None:
+        if self._active:
+            self._active = False
+            if self._timeout_id:
+                GLib.source_remove(self._timeout_id)
+                self._timeout_id = 0
+            self._on_finished()
+
+
 class PagePrinter:
     """One asynchronous print operation; page images are prepared off the main loop."""
 
@@ -52,6 +102,7 @@ class PagePrinter:
         job_name: str,
         on_error: Callable[[str], None],
         on_done: Callable[[PagePrinter], None],
+        printer_name: str = "",
     ) -> None:
         self._pages = tuple(pages)
         self._executor = executor
@@ -65,6 +116,10 @@ class PagePrinter:
         self.operation.set_unit(Gtk.Unit.POINTS)
         self.operation.set_use_full_page(True)
         self.operation.set_allow_async(True)
+        if printer_name:
+            print_settings = Gtk.PrintSettings()
+            print_settings.set_printer(printer_name)
+            self.operation.set_print_settings(print_settings)
         self.operation.connect("draw-page", self._on_draw_page)
         self.operation.connect("done", self._on_operation_done)
 

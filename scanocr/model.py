@@ -102,3 +102,12 @@ class Document:
             return False
         self.selected_page.rotate_right()
         return True
+
+    def set_selected_orientation(self, degrees: int) -> bool:
+        if degrees not in (0, 90, 180, 270):
+            raise ValueError(f"Unsupported orientation: {degrees}")
+        page = self.selected_page
+        if page is None or page.orientation == degrees:
+            return False
+        page.orientation = degrees
+        return True
