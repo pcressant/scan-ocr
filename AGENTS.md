@@ -13,7 +13,8 @@
 - Preserve keyboard navigation, accessible names and descriptions, native GTK states,
   focus behavior, and caret restoration.
 - Preserve the validated new-page sequence: load the text, focus the editor, place the
-  GTK caret at offset zero, and emit `PageReady` only after the focus and caret are stable.
+  GTK caret at the start of the new page (offset zero for a first page), and emit
+  `PageReady` with that offset only after the focus and caret are stable.
 - Preserve the Orca integration boundary: D-Bus `PageReady`, AT-SPI validation, and
   native Orca Say All. Do not simulate keys, send speech directly, or manipulate Orca's
   focus.

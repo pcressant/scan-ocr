@@ -21,8 +21,8 @@ msgid "No scanned pages"
 msgstr "Aucune page numérisée"
 
 #: scanocr/app.py:87
-msgid "OCR text for the selected page"
-msgstr "Texte OCR de la page sélectionnée"
+msgid "OCR text"
+msgstr "Texte OCR"
 
 #: scanocr/app.py:108 scanocr/app.py:226
 msgid "Scan"
@@ -157,8 +157,11 @@ msgstr "Effacer"
 
 #: scanocr/app.py:555
 #, python-brace-format
-msgid "Page {position} of {total}"
-msgstr "Page {position} sur {total}"
+msgid "Page {position}"
+msgstr "Page {position}"
+
+msgid "Page"
+msgstr "Page"
 
 #: scanocr/app.py:559
 #, python-brace-format
@@ -311,8 +314,11 @@ msgstr "Exporter les images en PDF…"
 msgid "Print Document…"
 msgstr "Imprimer le document…"
 
-msgid "Image of page {position} of {total}, orientation {degrees} degrees"
-msgstr "Image de la page {position} sur {total}, orientation {degrees} degrés"
+msgid "Image of page {position}, orientation {degrees} degrees"
+msgstr "Image de la page {position}, orientation {degrees} degrés"
+
+msgid "Image of the page, orientation {degrees} degrees"
+msgstr "Image de la page, orientation {degrees} degrés"
 
 msgid "Export Text"
 msgstr "Exporter le texte"

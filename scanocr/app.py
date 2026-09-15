@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from . import APPLICATION_ID, APPLICATION_NAME
 from .dependencies import (
@@ -26,6 +26,7 @@ from .pnm import to_display_samples
 from .printing import PagePrinter, PrinterDiscovery
 from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
 from .settings import AppSettings, effective_interface_language, effective_printer
+from .text_layout import PageSpan, build_layout, page_index_at
 
 _NEW_PAGE_READY_ATTEMPTS = 40
 _NEW_PAGE_READY_RETRY_MS = 25
@@ -94,10 +95,17 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self.text_view.update_property(
             [Gtk.AccessibleProperty.LABEL],
-            [_('OCR text for the selected page')],
+            [_("OCR text")],
         )
         self.text_view.set_sensitive(False)
         text_buffer = self.text_view.get_buffer()
+        text_buffer.create_tag(
+            "page-heading", weight=Pango.Weight.BOLD, pixels_above_lines=12
+        )
+        # Page start marks, in document order: (heading start, body start).
+        self._page_marks: dict[str, tuple[Gtk.TextMark, Gtk.TextMark]] = {}
+        text_buffer.connect("insert-text", self._on_insert_text)
+        text_buffer.connect("delete-range", self._on_delete_range)
         text_buffer.connect("changed", self._on_text_changed)
         text_buffer.connect("notify::cursor-position", self._on_cursor_position_changed)
         text_scroller = Gtk.ScrolledWindow()
@@ -270,8 +278,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 
         self.document.add_page(page)
         self._rebuild_page_list()
-        self._show_page(page)
         page.caret_offset = 0
+        self._rebuild_text()
+        self._place_caret_at_page_start(page.id)
         self.text_view.grab_focus()
         GLib.idle_add(
             self._reset_new_page_caret,
@@ -334,14 +343,13 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def _reset_new_page_caret(self, page_id: str, attempts: int) -> bool:
-        """Force a new page to offset zero after GTK has applied focus."""
+        """Force the caret to the new page start after GTK has applied focus."""
 
         if self.document.selected_page_id != page_id:
             return GLib.SOURCE_REMOVE
 
         self.text_view.grab_focus()
-        text_buffer = self.text_view.get_buffer()
-        text_buffer.place_cursor(text_buffer.get_start_iter())
+        self._place_caret_at_page_start(page_id)
         page = self.document.selected_page
         if page is not None:
             page.caret_offset = 0
@@ -355,21 +363,22 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         return GLib.SOURCE_REMOVE
 
     def _emit_page_ready_if_stable(self, page_id: str, attempts: int) -> bool:
-        """Emit only after the focused GTK editor still reports offset zero."""
+        """Emit only after the focused GTK editor still reports the page start."""
 
-        if self.document.selected_page_id != page_id:
+        if self.document.selected_page_id != page_id or page_id not in self._page_marks:
             return GLib.SOURCE_REMOVE
 
         text_buffer = self.text_view.get_buffer()
         insert = text_buffer.get_insert()
         caret_offset = text_buffer.get_iter_at_mark(insert).get_offset()
-        if self.text_view.has_focus() and caret_offset == 0:
-            self.page_ready.emit(page_id)
+        page_start = self._page_start_offset(page_id)
+        if self.text_view.has_focus() and caret_offset == page_start:
+            self.page_ready.emit(page_id, page_start)
             return GLib.SOURCE_REMOVE
 
         if attempts > 1:
             self.text_view.grab_focus()
-            text_buffer.place_cursor(text_buffer.get_start_iter())
+            self._place_caret_at_page_start(page_id)
             GLib.timeout_add(
                 _NEW_PAGE_READY_RETRY_MS,
                 self._emit_page_ready_if_stable,
@@ -388,16 +397,14 @@ class ScanOCRWindow(Adw.ApplicationWindow):
     def _on_row_selected(self, _list_box: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
         if self._updating_page_list or row is None:
             return
-        self._remember_current_caret()
         page = self.document.select(row.page_id)
         self._show_page(page)
         self._update_action_states()
 
     def _on_row_activated(self, _list_box: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
         if row.page_id != self.document.selected_page_id:
-            self._remember_current_caret()
             self.document.select(row.page_id)
-            self._show_page(self.document.selected_page)
+        self._show_page(self.document.selected_page)
         self.text_view.grab_focus()
 
     def _on_page_list_key_pressed(
@@ -475,11 +482,156 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             self._rebuild_page_list()
         self._update_action_states()
 
-    def _on_text_changed(self, text_buffer: Gtk.TextBuffer) -> None:
-        if self._loading_text or self.document.selected_page is None:
+    def _page_spans(self) -> tuple[PageSpan, ...]:
+        """Current page spans, following the marks through user edits."""
+
+        text_buffer = self.text_view.get_buffer()
+        if len(self._page_marks) != len(self.document.pages) or any(
+            page.id not in self._page_marks for page in self.document.pages
+        ):
+            # Pages were added or removed since the text was built.
+            return ()
+        marks = [self._page_marks[page.id] for page in self.document.pages]
+        offsets = [
+            (
+                text_buffer.get_iter_at_mark(head).get_offset(),
+                text_buffer.get_iter_at_mark(body).get_offset(),
+            )
+            for head, body in marks
+        ]
+        if any(later[0] < earlier[1] for earlier, later in zip(offsets, offsets[1:])):
+            # The page order changed since the marks were created.
+            return ()
+        spans = []
+        for index, page in enumerate(self.document.pages):
+            heading_start, body_start = offsets[index]
+            body_end = (
+                offsets[index + 1][0]
+                if index + 1 < len(offsets)
+                else text_buffer.get_char_count()
+            )
+            spans.append(PageSpan(page.id, heading_start, body_start, body_end))
+        return tuple(spans)
+
+    def _heading(self, position: int) -> str:
+        return _("Page {position}").format(position=position)
+
+    def _rebuild_text(self) -> None:
+        """Show every page as one continuous text, keeping the caret's page position."""
+
+        text_buffer = self.text_view.get_buffer()
+        location = self._caret_location()
+        for head, body in self._page_marks.values():
+            text_buffer.delete_mark(head)
+            text_buffer.delete_mark(body)
+        self._page_marks.clear()
+
+        text, spans = build_layout(self.document.pages, self._heading)
+        self._loading_text = True
+        text_buffer.begin_irreversible_action()
+        text_buffer.set_text(text)
+        text_buffer.end_irreversible_action()
+        for index, span in enumerate(spans):
+            head = text_buffer.create_mark(
+                None, text_buffer.get_iter_at_offset(span.heading_start), index == 0
+            )
+            body = text_buffer.create_mark(
+                None, text_buffer.get_iter_at_offset(span.body_start), True
+            )
+            self._page_marks[span.page_id] = (head, body)
+            if span.body_start > span.heading_start:
+                text_buffer.apply_tag_by_name(
+                    "page-heading",
+                    text_buffer.get_iter_at_offset(span.heading_start + (1 if index else 0)),
+                    text_buffer.get_iter_at_offset(span.body_start),
+                )
+        self.text_view.set_sensitive(bool(spans))
+        self._loading_text = False
+
+        if location is not None and location[0] in self._page_marks:
+            self._place_caret(*location, scroll=False)
+        elif self.document.selected_page is not None:
+            page = self.document.selected_page
+            self._place_caret(page.id, page.caret_offset, scroll=False)
+
+    def _caret_location(self) -> tuple[str, int] | None:
+        """Return the caret page and its offset within that page's body."""
+
+        spans = self._page_spans()
+        if not spans:
+            return None
+        text_buffer = self.text_view.get_buffer()
+        caret = text_buffer.get_iter_at_mark(text_buffer.get_insert()).get_offset()
+        span = spans[page_index_at(spans, caret)]
+        return span.page_id, max(0, caret - span.body_start)
+
+    def _place_caret(self, page_id: str, body_offset: int, scroll: bool = True) -> None:
+        span = next((span for span in self._page_spans() if span.page_id == page_id), None)
+        if span is None:
             return
-        start, end = text_buffer.get_bounds()
-        self.document.selected_page.text = text_buffer.get_text(start, end, True)
+        offset = min(span.body_start + max(body_offset, 0), span.body_end)
+        self._place_caret_at_offset(offset, scroll)
+
+    def _page_start_offset(self, page_id: str) -> int:
+        """The first character of the page heading, or of its text for one page."""
+
+        spans = self._page_spans()
+        for index, span in enumerate(spans):
+            if span.page_id == page_id:
+                return span.heading_start + (1 if index and len(spans) > 1 else 0)
+        return 0
+
+    def _place_caret_at_page_start(self, page_id: str) -> None:
+        self._place_caret_at_offset(self._page_start_offset(page_id), scroll=True)
+
+    def _place_caret_at_offset(self, offset: int, scroll: bool) -> None:
+        text_buffer = self.text_view.get_buffer()
+        text_buffer.place_cursor(text_buffer.get_iter_at_offset(offset))
+        if scroll:
+            self.text_view.scroll_to_mark(text_buffer.get_insert(), 0.0, True, 0.0, 0.0)
+
+    def _protected_heading_hit(self, start: int, end: int | None) -> bool:
+        """Whether an insertion (end is None) or deletion touches a page heading."""
+
+        spans = self._page_spans()
+        if len(spans) < 2:
+            return False
+        for index, span in enumerate(spans):
+            if end is None:
+                if index == 0 and start < span.body_start:
+                    return True
+                if index and span.heading_start < start < span.body_start:
+                    return True
+            elif start < span.body_start and end > span.heading_start:
+                return True
+        return False
+
+    def _on_insert_text(
+        self, text_buffer: Gtk.TextBuffer, location: Gtk.TextIter, _text: str, _length: int
+    ) -> None:
+        if not self._loading_text and self._protected_heading_hit(location.get_offset(), None):
+            GObject.signal_stop_emission_by_name(text_buffer, "insert-text")
+            self.text_view.error_bell()
+
+    def _on_delete_range(
+        self, text_buffer: Gtk.TextBuffer, start: Gtk.TextIter, end: Gtk.TextIter
+    ) -> None:
+        if self._loading_text:
+            return
+        low, high = sorted((start.get_offset(), end.get_offset()))
+        if low != high and self._protected_heading_hit(low, high):
+            GObject.signal_stop_emission_by_name(text_buffer, "delete-range")
+            self.text_view.error_bell()
+
+    def _on_text_changed(self, text_buffer: Gtk.TextBuffer) -> None:
+        if self._loading_text:
+            return
+        for span, page in zip(self._page_spans(), self.document.pages):
+            page.text = text_buffer.get_text(
+                text_buffer.get_iter_at_offset(span.body_start),
+                text_buffer.get_iter_at_offset(span.body_end),
+                True,
+            )
 
     def _on_cursor_position_changed(
         self,
@@ -488,27 +640,35 @@ class ScanOCRWindow(Adw.ApplicationWindow):
     ) -> None:
         if self._loading_text:
             return
-        if self.document.selected_page is not None:
-            insert = text_buffer.get_insert()
-            self.document.selected_page.caret_offset = text_buffer.get_iter_at_mark(
-                insert
-            ).get_offset()
+        location = self._caret_location()
+        if location is None:
+            return
+        page_id, body_offset = location
+        page = self.document.select(page_id)
+        page.caret_offset = body_offset
+        row = self.page_list.get_selected_row()
+        if row is None or row.page_id != page_id:
+            self._updating_page_list = True
+            candidate = self.page_list.get_first_child()
+            while candidate is not None:
+                if getattr(candidate, "page_id", None) == page_id:
+                    self.page_list.select_row(candidate)
+                    break
+                candidate = candidate.get_next_sibling()
+            self._updating_page_list = False
+            self._update_preview()
+            self._update_action_states()
 
     def _remember_current_caret(self) -> None:
-        page = self.document.selected_page
-        if page is None:
+        location = self._caret_location()
+        if location is None:
             return
-        text_buffer = self.text_view.get_buffer()
-        page.caret_offset = text_buffer.get_iter_at_mark(text_buffer.get_insert()).get_offset()
+        page = next((page for page in self.document.pages if page.id == location[0]), None)
+        if page is not None:
+            page.caret_offset = location[1]
 
     def _show_page(self, page: Page) -> None:
-        self._loading_text = True
-        self.text_view.set_sensitive(True)
-        text_buffer = self.text_view.get_buffer()
-        text_buffer.set_text(page.text)
-        caret_offset = min(max(page.caret_offset, 0), text_buffer.get_char_count())
-        text_buffer.place_cursor(text_buffer.get_iter_at_offset(caret_offset))
-        self._loading_text = False
+        self._place_caret(page.id, page.caret_offset)
         self._update_preview()
 
     def _on_switch_pane(
@@ -544,13 +704,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             row.grab_focus()
 
     def _show_selected_or_empty(self) -> None:
-        if self.document.selected_page is not None:
-            self._show_page(self.document.selected_page)
-            return
-        self._loading_text = True
-        self.text_view.get_buffer().set_text("")
-        self.text_view.set_sensitive(False)
-        self._loading_text = False
+        self._rebuild_text()
         self._update_preview()
 
     def _on_move_up(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
@@ -565,6 +719,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         if not self.document.move_selected(offset):
             return
         self._rebuild_page_list()
+        self._rebuild_text()
         if focus_list:
             self._focus_selected_row()
         self._update_action_states()
@@ -690,9 +845,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             row.set_selectable(True)
             row.set_activatable(True)
             row.page_id = page.id
-            page_label = _("Page {position} of {total}").format(
-                position=index,
-                total=total,
+            page_label = (
+                self._heading(index) if total > 1 else _("Page")
             )
             orientation_label = _("Orientation: {degrees} degrees").format(
                 degrees=page.orientation
@@ -742,13 +896,15 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             self.preview.set_paintable(None)
             self.preview.set_alternative_text(None)
             return
-        self.preview.set_alternative_text(
-            _("Image of page {position} of {total}, orientation {degrees} degrees").format(
-                position=self.document.selected_index + 1,
-                total=len(self.document.pages),
-                degrees=page.orientation,
+        if len(self.document.pages) > 1:
+            alternative_text = _(
+                "Image of page {position}, orientation {degrees} degrees"
+            ).format(position=self.document.selected_index + 1, degrees=page.orientation)
+        else:
+            alternative_text = _("Image of the page, orientation {degrees} degrees").format(
+                degrees=page.orientation
             )
-        )
+        self.preview.set_alternative_text(alternative_text)
         key = (page.id, page.original_image_path, page.orientation)
         if key == self._preview_key:
             return

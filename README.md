@@ -13,6 +13,15 @@ beside the text and in every exported or printed image. PDF pages and printed
 images keep their scanned physical size; printing only shrinks an image larger
 than the paper. Rotating a page does not run OCR again.
 
+The text view shows all pages as one continuous, editable document. With
+several pages, each page starts with a non-editable `Page N` heading line that
+Orca reads during Say All and line navigation; a single page has no heading, and
+list rows are named `Page N`, or `Page` for a single page. A new scan is appended
+at the end, the caret is placed on its heading, and the optional Orca extension
+starts native Say All from there. Moving the caret selects the matching page in
+the list, and choosing a page in the list moves the caret to its remembered
+position.
+
 A context menu on the page image offers Rotation (0°, 90°, 180°, or 270°, with
 the current orientation checked), Open, Print, and Save. It opens with a
 secondary click on the preview, or with the Menu key or Shift+F10 on a page in

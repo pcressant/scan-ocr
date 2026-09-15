@@ -27,13 +27,14 @@ class ScanOCRIntegration(Extension):
 
     GROUP_LABEL = _("ScanOCR Integration")
     DESCRIPTION = _("Reads a newly scanned ScanOCR page with Orca Say All.")
-    VERSION = "0.2"
+    VERSION = "0.3"
 
     def __init__(self) -> None:
         self._bus: Gio.DBusConnection | None = None
         self._subscription_id = 0
         self._retry_source_id = 0
         self._pending_page_id: str | None = None
+        self._pending_offset = 0
         self._retries_remaining = 0
         super().__init__()
 
@@ -79,9 +80,13 @@ class ScanOCRIntegration(Extension):
         _signal_name: str,
         parameters: GLib.Variant,
     ) -> None:
-        page_id = parameters.unpack()[0]
+        values = parameters.unpack()
+        page_id = values[0]
+        # The caret offset where the new page starts; older ScanOCR versions sent none.
+        offset = values[1] if len(values) > 1 else 0
         self._cancel_retry()
         self._pending_page_id = page_id
+        self._pending_offset = offset
         self._retries_remaining = _MAX_RETRIES
         if self._try_say_all():
             return
@@ -133,7 +138,7 @@ class ScanOCRIntegration(Extension):
             event=None,
             notify_user=False,
             obj=obj,
-            offset=0,
+            offset=self._pending_offset,
         ):
             return False
         self._pending_page_id = None
@@ -163,7 +168,7 @@ class ScanOCRIntegration(Extension):
             states = Atspi.Accessible.get_state_set(obj)
             if not states.contains(Atspi.StateType.FOCUSED):
                 return None
-            if Atspi.Text.get_caret_offset(obj) != 0:
+            if Atspi.Text.get_caret_offset(obj) != self._pending_offset:
                 return None
             return obj
         except Exception:  # Accessible objects can disappear between individual AT-SPI calls.

@@ -74,11 +74,13 @@ Select the `ScanOCR` application after creating two pages. Verify:
 - the application name is `ScanOCR` and the window name is `ScanOCR`;
 - the page container has the list role and the name `Pages`;
 - rows have the list-item role;
-- row names are `Page 1 of 2` and `Page 2 of 2` in the untranslated UI;
+- row names are `Page 1` and `Page 2` in the untranslated UI, and `Page` when
+  only one page exists;
 - the current row exposes the selected state;
 - the row description reports its orientation;
-- the editor has the text role and the name `OCR text for the selected page`;
-- after a scan, the editor exposes `FOCUSED` and caret offset 0.
+- the editor has the text role and the name `OCR text`;
+- after a scan, the editor exposes `FOCUSED` and the caret offset of the new
+  page start (0 for the first page, the `Page N` heading otherwise).
 
 Initial observation showed that GTK 4.22 exposed the visible row labels as
 children but left each `GtkListBoxRow` name empty. ScanOCR therefore sets the
@@ -90,7 +92,8 @@ into the label, avoiding duplicate Orca output.
 
 1. In ScanOCR, press Alt+S.
 2. Confirm that a new page is appended and selected.
-3. Confirm that focus moves to the OCR text and the caret starts at offset 0.
+3. Confirm that focus moves to the OCR text and the caret starts at the new page
+   start: offset 0 for the first page, its `Page N` heading line otherwise.
 4. Confirm that Orca automatically begins native Say All once, without first
    speaking a duplicate application-generated message.
 5. During the second paragraph, press a normal text-navigation key such as
@@ -106,8 +109,8 @@ Reproduce the previously observed stale-caret case explicitly:
 1. On Page 1, move the caret to the final line.
 2. Press Alt+S to create Page 2.
 3. Confirm that focus is in Page 2's text editor.
-4. In Accerciser, confirm that its AT-SPI caret offset is 0 when `PageReady` is
-   emitted.
+4. In Accerciser, confirm that its AT-SPI caret offset equals the `PageReady`
+   offset, at the `Page 2` heading, when the signal is emitted.
 5. Confirm that Orca starts Say All at the beginning of Page 2, not at its final
    line.
 
@@ -118,7 +121,8 @@ Reproduce the previously observed stale-caret case explicitly:
 3. Use Up and Down to change pages.
 4. Confirm that selection and displayed text change while focus stays in the
    list.
-5. Press Enter and confirm that focus moves to the selected page's text.
+5. Press Enter and confirm that focus moves to the selected page's position in
+   the continuous text.
 6. Press F6 again and confirm direct return to the corresponding row.
 7. Repeat the cycle several times and confirm there is no focus trap.
 8. With zero pages and again with populated pages, press Tab through the
@@ -137,15 +141,16 @@ Reproduce the previously observed stale-caret case explicitly:
 5. Return through F6 to Page 2 and press Enter.
 6. Confirm that the correction is intact and the caret returns to the saved
    position.
-7. Press Alt+S and confirm that a genuinely new page always starts at offset 0,
-   independently of the caret remembered for older pages.
+7. Press Alt+S and confirm that a genuinely new page always starts at its own
+   heading, independently of the caret remembered for older pages.
 
 ## 7. Reordering and rotation
 
 1. Focus Page 3 in the list.
 2. Press Alt+Up.
 3. Confirm that it becomes Page 2, stays selected, and keeps keyboard focus.
-4. Confirm that Orca presents or can query the new `Page 2 of N` position.
+4. Confirm that Orca presents or can query the new `Page 2` name and that the
+   headings in the text follow the new order.
 5. Press Alt+Left, then Alt+Right.
 6. Confirm that the selected page remains focused and its accessible
    orientation description changes to 270 degrees and then 0 degrees.
@@ -269,3 +274,26 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
    print dialog to choose another printer and Cancel returns focus. The stored
    preference must not change.
 8. Choose System Default and confirm the print dialog opens directly.
+
+## 15. Continuous multi-page text
+
+1. Reinstall and re-approve the Orca extension (version 0.3), then restart Orca.
+2. Scan one page. Confirm that the text has no page heading, the list row is
+   named `Page`, and Say All reads the page from its beginning.
+3. Scan a second page. Confirm that the first page text is still present, a
+   `Page 1` heading now precedes it, the new text follows a `Page 2` heading,
+   and Orca's Say All starts at `Page 2` and reads only the new page.
+4. Press Up Arrow from the `Page 2` heading. Confirm that Orca reads the last
+   line of page 1, and that line navigation back down reads `Page 2`.
+5. Move the caret into page 1. Confirm that the list selection and preview
+   follow page 1 without moving focus. Press F6, press Down Arrow in the list,
+   and confirm that Orca says `Page 2`; press Enter and confirm the caret returns
+   to its remembered position in page 2.
+6. Try typing inside a heading, pressing Backspace at the start of a page, and
+   deleting a selection that crosses a heading. Each must be refused with the
+   error bell and leave the text unchanged. Typing at the start or end of a page
+   text must edit that page.
+7. Reorder, rotate, and remove pages. Headings must follow the list order; when
+   only one page remains its heading disappears and its row is named `Page`.
+8. Export the text and confirm it contains no headings and still separates pages
+   with form feeds.

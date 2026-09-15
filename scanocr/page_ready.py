@@ -12,6 +12,7 @@ _INTERFACE_XML = f"""
   <interface name="{INTERFACE_NAME}">
     <signal name="PageReady">
       <arg name="page_id" type="s"/>
+      <arg name="offset" type="i"/>
     </signal>
   </interface>
 </node>
@@ -27,13 +28,15 @@ class PageReadyEmitter:
         interface_info = node_info.lookup_interface(INTERFACE_NAME)
         self._registration_id = connection.register_object(OBJECT_PATH, interface_info)
 
-    def emit(self, page_id: str) -> bool:
+    def emit(self, page_id: str, offset: int) -> bool:
+        """Announce a new page whose focused editor caret is at ``offset``."""
+
         self._connection.emit_signal(
             None,
             OBJECT_PATH,
             INTERFACE_NAME,
             "PageReady",
-            GLib.Variant("(s)", (page_id,)),
+            GLib.Variant("(si)", (page_id, offset)),
         )
         return GLib.SOURCE_REMOVE
 
