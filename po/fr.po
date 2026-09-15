@@ -76,13 +76,11 @@ msgstr "Quitter"
 msgid "Main Menu"
 msgstr "Menu principal"
 
-#: scanocr/app.py:226
-msgid "Scanning…"
-msgstr "Numérisation…"
+msgid "Cancel Scan"
+msgstr "Annuler la numérisation"
 
-#: scanocr/app.py:228
-msgid "Scanning and recognizing the page"
-msgstr "Numérisation et reconnaissance de la page"
+msgid "Cancel the scan (Escape)"
+msgstr "Annuler la numérisation (Échap)"
 
 #: scanocr/app.py:235
 msgid "Select a Scanner"
@@ -284,6 +282,9 @@ msgid ""
 "Export images as PDF: Ctrl+Shift+E\n"
 "Print page: Ctrl+P\n"
 "Print document: Ctrl+Shift+P\n"
+"Next page in the text: Ctrl+Page Down\n"
+"Previous page in the text: Ctrl+Page Up\n"
+"Cancel a running scan: Escape\n"
 "Quit: Ctrl+Q"
 msgstr ""
 "Numériser : Alt+S\n"
@@ -297,6 +298,9 @@ msgstr ""
 "Exporter les images en PDF : Ctrl+Maj+E\n"
 "Imprimer la page : Ctrl+P\n"
 "Imprimer le document : Ctrl+Maj+P\n"
+"Page suivante dans le texte : Ctrl+Page suivante\n"
+"Page précédente dans le texte : Ctrl+Page précédente\n"
+"Annuler une numérisation en cours : Échap\n"
 "Quitter : Ctrl+Q"
 
 msgid "Save Page as PNG…"
@@ -475,3 +479,30 @@ msgstr ""
 #~ "Langue de l’interface : valeur par défaut du système. L’anglais est "
 #~ "utilisé lorsqu’une traduction n’est pas disponible. La langue de l’OCR "
 #~ "est un paramètre distinct."
+
+msgid "Scanning… Press Escape to cancel."
+msgstr "Numérisation… Appuyez sur Échap pour annuler."
+
+msgid "Scan cancelled"
+msgstr "Numérisation annulée"
+
+msgid "Quit ScanOCR?"
+msgstr "Quitter ScanOCR ?"
+
+#, python-brace-format
+msgid ""
+"The scanned page and its edited text will be lost. Export it first to keep "
+"it."
+msgid_plural ""
+"The {count} scanned pages and their edited text will be lost. Export them "
+"first to keep them."
+msgstr[0] ""
+"La page numérisée et son texte modifié seront perdus. Exportez-la d’abord "
+"pour la conserver."
+msgstr[1] ""
+"Les {count} pages numérisées et leur texte modifié seront perdus. Exportez-"
+"les d’abord pour les conserver."
+
+#, python-brace-format
+msgid "Scanner options could not be read: {detail}"
+msgstr "Impossible de lire les options du scanner : {detail}"

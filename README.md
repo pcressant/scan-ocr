@@ -20,7 +20,13 @@ list rows are named `Page N`, or `Page` for a single page. A new scan is appende
 at the end, the caret is placed on its heading, and the optional Orca extension
 starts native Say All from there. Moving the caret selects the matching page in
 the list, and choosing a page in the list moves the caret to its remembered
-position.
+position. Ctrl+Page Down and Ctrl+Page Up move the caret to the next or previous
+page heading. Removing a page while working in the text keeps focus in the text.
+
+A running scan is announced and can be cancelled with Escape or the Scan button,
+which becomes Cancel Scan while scanning. Closing ScanOCR while pages exist asks
+for confirmation because pages are not saved automatically; scanned originals
+and temporary copies are deleted when ScanOCR closes.
 
 A context menu on the page image offers Rotation (0°, 90°, 180°, or 270°, with
 the current orientation checked), Open, Print, and Save. It opens with a

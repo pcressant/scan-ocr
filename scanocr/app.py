@@ -18,10 +18,16 @@ from .dependencies import (
     check_runtime_dependencies,
 )
 from .export import document_text, oriented_image, page_png, pdf_chunks, printable_pages
-from .i18n import _, available_interface_languages, set_interface_language
+from .i18n import _, available_interface_languages, ngettext, set_interface_language
 from .model import Document, Page
 from .page_ready import PageReadyEmitter
-from .pipeline import PipelineError, ScannerSelectionRequired, ScanOptions, ScanPipeline
+from .pipeline import (
+    PipelineError,
+    ScanCancelled,
+    ScannerSelectionRequired,
+    ScanOptions,
+    ScanPipeline,
+)
 from .pnm import to_display_samples
 from .printing import PagePrinter, PrinterDiscovery
 from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
@@ -220,6 +226,19 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.add_action(orientation)
         self._actions["orientation"] = orientation
         self._image_popover: Gtk.PopoverMenu | None = None
+        self._add_action("cancel-scan", self._on_cancel_scan)
+        self._add_action("next-page", self._on_next_page)
+        self._add_action("previous-page", self._on_previous_page)
+        self._working_in_text = False
+        self._close_confirmed = False
+        self._work_shut_down = False
+        self.connect("notify::focus-widget", self._on_focus_widget_changed)
+        self.connect("close-request", self._on_close_request)
+        window_keys = Gtk.EventControllerKey()
+        # Bubble phase: dialogs, popovers, and menus handle Escape first.
+        window_keys.set_propagation_phase(Gtk.PropagationPhase.BUBBLE)
+        window_keys.connect("key-pressed", self._on_window_key_pressed)
+        self.add_controller(window_keys)
         self._update_action_states()
 
     @staticmethod
@@ -256,7 +275,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._start_scan(options)
 
     def _start_scan(self, options: ScanOptions) -> None:
+        self.pipeline.reset_cancellation()
         self._set_scan_busy(True)
+        self.toast_overlay.add_toast(Adw.Toast.new(_("Scanning… Press Escape to cancel.")))
         future = self.executor.submit(self.pipeline.scan, options, self._session_device)
         future.add_done_callback(
             lambda completed: GLib.idle_add(self._on_scan_finished, completed, options)
@@ -266,6 +287,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._set_scan_busy(False)
         try:
             page = future.result()
+        except ScanCancelled:
+            self.toast_overlay.add_toast(Adw.Toast.new(_("Scan cancelled")))
+            return GLib.SOURCE_REMOVE
         except ScannerSelectionRequired as error:
             self._ask_for_scanner(error.devices, options)
             return GLib.SOURCE_REMOVE
@@ -293,10 +317,32 @@ class ScanOCRWindow(Adw.ApplicationWindow):
     def _set_scan_busy(self, busy: bool) -> None:
         self._scan_in_progress = busy
         self._actions["scan"].set_enabled(not busy)
-        self.scan_button.set_label(_("Scanning…") if busy else _("Scan"))
+        self._actions["cancel-scan"].set_enabled(busy)
+        # The focused button keeps its focus: it switches to cancelling the scan.
+        self.scan_button.set_action_name("win.cancel-scan" if busy else "win.scan")
+        self.scan_button.set_label(_("Cancel Scan") if busy else _("Scan"))
         self.scan_button.set_tooltip_text(
-            _("Scanning and recognizing the page") if busy else _("Scan a page (Alt+S)")
+            _("Cancel the scan (Escape)") if busy else _("Scan a page (Alt+S)")
         )
+
+    def _on_cancel_scan(
+        self, _action: Gio.SimpleAction | None, _parameter: GLib.Variant | None
+    ) -> None:
+        if self._scan_in_progress:
+            self.pipeline.cancel()
+
+    def _on_window_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        modifiers = state & Gtk.accelerator_get_default_mod_mask()
+        if keyval == Gdk.KEY_Escape and modifiers == 0 and self._scan_in_progress:
+            self._on_cancel_scan(None, None)
+            return True
+        return False
 
     def _ask_for_scanner(
         self, devices: tuple[ScannerDevice, ...], options: ScanOptions
@@ -481,6 +527,81 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         if self.document.set_selected_orientation(degrees):
             self._rebuild_page_list()
         self._update_action_states()
+
+    def _on_focus_widget_changed(self, _window: Gtk.Window, _property: object) -> None:
+        focus = self.get_focus()
+        if focus is self.text_view:
+            self._working_in_text = True
+        elif focus is not None and (focus is self.page_list or focus.is_ancestor(self.page_list)):
+            self._working_in_text = False
+
+    def _on_next_page(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
+        self._go_to_adjacent_page(1)
+
+    def _on_previous_page(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        self._go_to_adjacent_page(-1)
+
+    def _go_to_adjacent_page(self, step: int) -> None:
+        """Put the caret on the heading of the next or previous page."""
+
+        spans = self._page_spans()
+        location = self._caret_location()
+        if len(spans) < 2 or location is None:
+            self.text_view.error_bell()
+            return
+        index = next(i for i, span in enumerate(spans) if span.page_id == location[0])
+        target = index + step
+        if not 0 <= target < len(spans):
+            self.text_view.error_bell()
+            return
+        self.text_view.grab_focus()
+        self._place_caret_at_page_start(spans[target].page_id)
+
+    def _on_close_request(self, _window: Gtk.Window) -> bool:
+        if self._close_confirmed or not self.document.pages:
+            self.shutdown_work()
+            return False
+        count = len(self.document.pages)
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("Quit ScanOCR?"))
+        dialog.set_body(
+            ngettext(
+                "The scanned page and its edited text will be lost. "
+                "Export it first to keep it.",
+                "The {count} scanned pages and their edited text will be lost. "
+                "Export them first to keep them.",
+                count,
+            ).format(count=count)
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("quit", _("Quit"))
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        dialog.set_response_appearance("quit", Adw.ResponseAppearance.DESTRUCTIVE)
+
+        def responded(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "quit":
+                self._close_confirmed = True
+
+        def closed(_dialog: Adw.AlertDialog) -> None:
+            # A window close requested while its dialog is open only closes the dialog.
+            if self._close_confirmed:
+                self.close()
+
+        dialog.connect("response", responded)
+        dialog.connect("closed", closed)
+        dialog.present(self)
+        return True
+
+    def shutdown_work(self) -> None:
+        """Stop a running scan and delete scanned originals and temporary copies."""
+
+        if self._work_shut_down:
+            return
+        self._work_shut_down = True
+        self.pipeline.close()
 
     def _page_spans(self) -> tuple[PageSpan, ...]:
         """Current page spans, following the marks through user edits."""
@@ -760,6 +881,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._show_selected_or_empty()
         if self.document.selected_page is None:
             self.scan_button.grab_focus()
+        elif self._working_in_text:
+            self._place_caret_at_page_start(self.document.selected_page_id)
+            self.text_view.grab_focus()
         else:
             self._focus_selected_row()
         self._update_action_states()
@@ -768,12 +892,19 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
     ) -> None:
         self._remember_current_caret()
-        if self.document.remove_last() is None:
+        previously_selected = self.document.selected_page_id
+        removed = self.document.remove_last()
+        if removed is None:
             return
         self._rebuild_page_list()
         self._show_selected_or_empty()
         if self.document.selected_page is None:
             self.scan_button.grab_focus()
+        elif self._working_in_text:
+            if removed.id == previously_selected:
+                self._place_caret_at_page_start(self.document.selected_page_id)
+            # Otherwise the rebuilt text already kept the caret where it was.
+            self.text_view.grab_focus()
         else:
             self._focus_selected_row()
         self._update_action_states()
@@ -828,6 +959,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._actions["orientation"].set_state(
             GLib.Variant.new_int32(self.document.selected_page.orientation if has_page else 0)
         )
+        self._actions["next-page"].set_enabled(len(self.document.pages) > 1)
+        self._actions["previous-page"].set_enabled(len(self.document.pages) > 1)
         self._actions["move-up"].set_enabled(selected_index is not None and selected_index > 0)
         self._actions["move-down"].set_enabled(
             selected_index is not None and selected_index < len(self.document.pages) - 1
@@ -1431,8 +1564,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def _on_capabilities_loaded(self, future: Future[ScannerCapabilities]) -> bool:
         try:
             capabilities = future.result()
-        except Exception:
+        except Exception as error:
+            self.scanner_row.set_subtitle(
+                _("Scanner options could not be read: {detail}").format(detail=str(error))
+            )
             return GLib.SOURCE_REMOVE
+        self.scanner_row.set_subtitle("")
         self._set_resolution_values(capabilities.resolutions)
         self._set_mode_values(capabilities.modes)
         return GLib.SOURCE_REMOVE
@@ -1500,6 +1637,7 @@ class ScanOCRApplication(Adw.Application):
             max_workers=1, thread_name_prefix="scanocr-image"
         )
         self._dependency_window: Adw.ApplicationWindow | None = None
+        self._main_window: ScanOCRWindow | None = None
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -1526,6 +1664,8 @@ class ScanOCRApplication(Adw.Application):
         self.set_accels_for_action("win.export-pdf", ["<Control><Shift>e"])
         self.set_accels_for_action("win.print-page", ["<Control>p"])
         self.set_accels_for_action("win.print-document", ["<Control><Shift>p"])
+        self.set_accels_for_action("win.next-page", ["<Control>Page_Down"])
+        self.set_accels_for_action("win.previous-page", ["<Control>Page_Up"])
         self.set_accels_for_action("app.quit", ["<Control>q"])
         self.set_accels_for_action("app.shortcuts", ["<Control>question"])
 
@@ -1571,6 +1711,9 @@ class ScanOCRApplication(Adw.Application):
                 "Export images as PDF: Ctrl+Shift+E\n"
                 "Print page: Ctrl+P\n"
                 "Print document: Ctrl+Shift+P\n"
+                "Next page in the text: Ctrl+Page Down\n"
+                "Previous page in the text: Ctrl+Page Up\n"
+                "Cancel a running scan: Escape\n"
                 "Quit: Ctrl+Q"
             )
         )
@@ -1584,7 +1727,11 @@ class ScanOCRApplication(Adw.Application):
         _action: Gio.SimpleAction,
         _parameter: GLib.Variant | None,
     ) -> None:
-        self.quit()
+        if self._main_window is not None and self._main_window.get_visible():
+            # Closing asks for confirmation when pages would be lost.
+            self._main_window.close()
+        else:
+            self.quit()
 
     def do_activate(self) -> None:
         if self.capabilities is None or self.settings is None:
@@ -1604,6 +1751,7 @@ class ScanOCRApplication(Adw.Application):
                 self.executor,
                 self.image_executor,
             )
+            self._main_window = window
         window.present()
 
     def _show_dependency_error(self, problems: tuple[DependencyProblem, ...]) -> None:
@@ -1639,6 +1787,8 @@ class ScanOCRApplication(Adw.Application):
         dialog.present(self._dependency_window)
 
     def do_shutdown(self) -> None:
+        if self._main_window is not None:
+            self._main_window.shutdown_work()
         self.executor.shutdown(wait=False, cancel_futures=True)
         self.image_executor.shutdown(wait=False, cancel_futures=True)
         if self.page_ready is not None:

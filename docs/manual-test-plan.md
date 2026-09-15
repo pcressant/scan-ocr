@@ -297,3 +297,27 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
    only one page remains its heading disappears and its row is named `Page`.
 8. Export the text and confirm it contains no headings and still separates pages
    with form feeds.
+
+## 16. Scan cancellation, page navigation, and closing
+
+1. Press Alt+S. Confirm that Orca announces "Scanning… Press Escape to cancel."
+   and that the focused Scan button becomes Cancel Scan without losing focus.
+2. Press Escape during acquisition. Confirm that scanimage stops, the scanner
+   head returns, "Scan cancelled" is announced, no page is added, and the button
+   is Scan again. Repeat during OCR, and with the Cancel Scan button.
+3. With a dialog or menu open during a scan, confirm that Escape closes only the
+   dialog or menu.
+4. With three pages, press Ctrl+Page Down and Ctrl+Page Up in the text. Confirm
+   that the caret moves to each `Page N` heading, Orca reads it, the list
+   selection follows, and the first and last pages ring the bell.
+5. In the text of page 2, use Remove Selected Page from the main menu. Confirm
+   that focus stays in the text on the heading of the page that replaced it.
+   Repeat from a list row and confirm that focus stays in the list.
+6. Press Ctrl+Q with pages. Confirm that an accessible "Quit ScanOCR?" alert
+   states how many pages would be lost; Cancel keeps everything and Quit closes
+   ScanOCR. Closing the window with its close button behaves the same. With no
+   pages, ScanOCR closes immediately.
+7. After closing, confirm that the `scanocr-*` temporary directory is gone.
+8. In Preferences, make scanner option reading fail (for example by unplugging
+   the scanner after discovery and reselecting it). Confirm that the Scanner row
+   subtitle reports the error.
