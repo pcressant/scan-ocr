@@ -178,7 +178,9 @@ impossible position, or leave text from a page that no longer exists.
 
 ## 9. Application menu
 
-1. Open the main menu and choose **Preferences** (or **Paramètres** in French).
+1. From the text, the list, and the Scan button, press F10 and confirm that the
+   main menu opens each time and Escape returns focus to the previous widget.
+   Open the main menu and choose **Preferences** (or **Paramètres** in French).
 2. Confirm that Scanner, Resolution, Mode, OCR Language, Preprocessing,
    Automatic Orientation, and Interface Language are reachable and announced.
 3. Confirm that scanner capabilities update without freezing keyboard access.

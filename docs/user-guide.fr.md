@@ -79,8 +79,9 @@ la zone de texte est indisponible.
   texte, le curseur retrouve votre position dans la page sélectionnée.
 - Dans la liste des pages, **Haut** et **Bas** choisissent une page, et **Entrée**
   va à son texte.
-- Le Menu principal s'atteint avec Tab ; appuyez sur **Entrée** ou **Espace** pour
-  l'ouvrir.
+- **F10** ouvre le Menu principal depuis n'importe où dans la fenêtre. Vous pouvez
+  aussi atteindre le bouton Menu principal avec Tab et appuyer sur **Entrée** ou
+  **Espace**.
 - **Ctrl+?** affiche la liste des raccourcis clavier.
 
 ### Ce qu'est la « page sélectionnée »
@@ -286,6 +287,7 @@ ScanOCR se ferme immédiatement.
 
 - **Alt+S** : numériser une page
 - **Échap** : annuler une numérisation en cours
+- **F10** : ouvrir le Menu principal
 - **Ctrl+?** : afficher les raccourcis clavier
 - **Ctrl+Q** : quitter
 

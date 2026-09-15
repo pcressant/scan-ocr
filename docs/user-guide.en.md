@@ -77,7 +77,8 @@ area is unavailable.
   text returns the caret to where you were in the selected page.
 - In the page list, **Up** and **Down** choose a page, and **Enter** moves to its
   text.
-- The Main Menu is reached with Tab; press **Enter** or **Space** on it to open it.
+- **F10** opens the Main Menu from anywhere in the window. You can also reach the
+  Main Menu button with Tab and press **Enter** or **Space**.
 - **Ctrl+?** opens the list of keyboard shortcuts.
 
 ### What the "selected page" is
@@ -267,6 +268,7 @@ When ScanOCR closes, the scanned images and temporary copies are deleted.
 
 - **Alt+S**: scan a page
 - **Escape**: cancel a running scan
+- **F10**: open the Main Menu
 - **Ctrl+?**: show keyboard shortcuts
 - **Ctrl+Q**: quit
 

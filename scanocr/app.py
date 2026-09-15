@@ -194,6 +194,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         menu_button.set_icon_name("open-menu-symbolic")
         menu_button.set_menu_model(menu)
         menu_button.set_tooltip_text(_("Main Menu"))
+        # F10 opens the primary menu of the window, as in other GNOME applications.
+        menu_button.set_primary(True)
         header.pack_end(menu_button)
 
         toolbar_view = Adw.ToolbarView()
@@ -1701,6 +1703,7 @@ class ScanOCRApplication(Adw.Application):
         dialog.set_body(
             _(
                 "Scan: Alt+S\n"
+                "Open the main menu: F10\n"
                 "Switch between pages and text: F6\n"
                 "Open selected page: Enter\n"
                 "Move page: Alt+Up / Alt+Down\n"
