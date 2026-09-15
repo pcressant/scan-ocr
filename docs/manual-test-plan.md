@@ -318,10 +318,8 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
 5. In the text of page 2, use Remove Selected Page from the main menu. Confirm
    that focus stays in the text on the heading of the page that replaced it.
    Repeat from a list row and confirm that focus stays in the list.
-6. Press Ctrl+Q with pages. Confirm that an accessible "Quit ScanOCR?" alert
-   states how many pages would be lost; Cancel keeps everything and Quit closes
-   ScanOCR. Closing the window with its close button behaves the same. With no
-   pages, ScanOCR closes immediately.
+6. Press Ctrl+Q with pages, and separately close the window with its close
+   button. Confirm that ScanOCR closes immediately without a confirmation dialog.
 7. After closing, confirm that the `scanocr-*` temporary directory is gone.
 8. In Preferences, make scanner option reading fail (for example by unplugging
    the scanner after discovery and reselecting it). Confirm that the Scanner row

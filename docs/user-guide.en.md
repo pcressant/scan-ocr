@@ -293,9 +293,8 @@ Open **Preferences** from the Main Menu. Changes are saved immediately.
 ScanOCR does not save the document automatically. Before closing, export the text
 or the images you want to keep.
 
-When you press **Ctrl+Q**, choose **Quit**, or close the window while pages exist,
-ScanOCR asks for confirmation and tells you how many pages would be lost. **Cancel**
-keeps everything; **Quit** closes ScanOCR. Without pages, ScanOCR closes at once.
+**Ctrl+Q**, **Quit** in the Main Menu, or closing the window closes ScanOCR at once,
+without asking for confirmation.
 
 When ScanOCR closes, the scanned images and temporary copies are deleted.
 

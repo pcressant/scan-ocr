@@ -492,23 +492,6 @@ msgstr "Numérisation… Appuyez sur Échap pour annuler."
 msgid "Scan cancelled"
 msgstr "Numérisation annulée"
 
-msgid "Quit ScanOCR?"
-msgstr "Quitter ScanOCR ?"
-
-#, python-brace-format
-msgid ""
-"The scanned page and its edited text will be lost. Export it first to keep "
-"it."
-msgid_plural ""
-"The {count} scanned pages and their edited text will be lost. Export them "
-"first to keep them."
-msgstr[0] ""
-"La page numérisée et son texte modifié seront perdus. Exportez-la d’abord "
-"pour la conserver."
-msgstr[1] ""
-"Les {count} pages numérisées et leur texte modifié seront perdus. Exportez-"
-"les d’abord pour les conserver."
-
 #, python-brace-format
 msgid "Scanner options could not be read: {detail}"
 msgstr "Impossible de lire les options du scanner : {detail}"

@@ -20,7 +20,7 @@ from .dependencies import (
     check_runtime_dependencies,
 )
 from .export import document_text, oriented_image, page_png, pdf_chunks, printable_pages
-from .i18n import _, available_interface_languages, ngettext, set_interface_language
+from .i18n import _, available_interface_languages, set_interface_language
 from .model import Document, Page
 from .page_ready import PageReadyEmitter
 from .pipeline import (
@@ -240,7 +240,6 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._pending_imports: list[str] = []
         self._progress_toast: Adw.Toast | None = None
         self._working_in_text = False
-        self._close_confirmed = False
         self._work_shut_down = False
         self.connect("notify::focus-widget", self._on_focus_widget_changed)
         self.connect("close-request", self._on_close_request)
@@ -715,40 +714,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._place_caret_at_page_start(spans[target].page_id)
 
     def _on_close_request(self, _window: Gtk.Window) -> bool:
-        if self._close_confirmed or not self.document.pages:
-            self.shutdown_work()
-            return False
-        count = len(self.document.pages)
-        dialog = Adw.AlertDialog()
-        dialog.set_heading(_("Quit ScanOCR?"))
-        dialog.set_body(
-            ngettext(
-                "The scanned page and its edited text will be lost. "
-                "Export it first to keep it.",
-                "The {count} scanned pages and their edited text will be lost. "
-                "Export them first to keep them.",
-                count,
-            ).format(count=count)
-        )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("quit", _("Quit"))
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
-        dialog.set_response_appearance("quit", Adw.ResponseAppearance.DESTRUCTIVE)
-
-        def responded(_dialog: Adw.AlertDialog, response: str) -> None:
-            if response == "quit":
-                self._close_confirmed = True
-
-        def closed(_dialog: Adw.AlertDialog) -> None:
-            # A window close requested while its dialog is open only closes the dialog.
-            if self._close_confirmed:
-                self.close()
-
-        dialog.connect("response", responded)
-        dialog.connect("closed", closed)
-        dialog.present(self)
-        return True
+        self.shutdown_work()
+        return False
 
     def shutdown_work(self) -> None:
         """Stop a running scan and delete scanned originals and temporary copies."""

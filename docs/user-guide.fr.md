@@ -316,10 +316,8 @@ immédiatement.
 ScanOCR n'enregistre pas le document automatiquement. Avant de fermer, exportez le
 texte ou les images que vous voulez garder.
 
-Quand vous appuyez sur **Ctrl+Q**, choisissez **Quitter** ou fermez la fenêtre alors
-que des pages existent, ScanOCR demande confirmation et indique combien de pages
-seraient perdues. **Annuler** conserve tout ; **Quitter** ferme ScanOCR. Sans page,
-ScanOCR se ferme immédiatement.
+**Ctrl+Q**, **Quitter** dans le Menu principal ou la fermeture de la fenêtre ferment
+ScanOCR immédiatement, sans demander de confirmation.
 
 À la fermeture, les images numérisées et les copies temporaires sont supprimées.
 

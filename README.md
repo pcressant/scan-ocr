@@ -33,9 +33,9 @@ position. Ctrl+Page Down and Ctrl+Page Up move the caret to the next or previous
 page heading. Removing a page while working in the text keeps focus in the text.
 
 A running scan is announced and can be cancelled with Escape or the Scan button,
-which becomes Cancel Scan while scanning. Closing ScanOCR while pages exist asks
-for confirmation because pages are not saved automatically; scanned originals
-and temporary copies are deleted when ScanOCR closes.
+which becomes Cancel Scan while scanning. ScanOCR closes without asking for
+confirmation and does not save pages automatically; scanned originals and
+temporary copies are deleted when ScanOCR closes.
 
 A context menu on the page image offers Rotation (0°, 90°, 180°, or 270°, with
 the current orientation checked), Open, Print, and Save. It opens with a
