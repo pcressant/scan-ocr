@@ -19,6 +19,7 @@ class RuntimeCapabilities:
     problems: tuple[DependencyProblem, ...]
     tesseract_languages: tuple[str, ...]
     cups_available: bool
+    pdf_import_available: bool = False
 
     @property
     def ready(self) -> bool:
@@ -97,4 +98,5 @@ def check_runtime_dependencies(
         problems=tuple(problems),
         tesseract_languages=languages,
         cups_available=which("lp") is not None,
+        pdf_import_available=all(which(command) is not None for command in ("pdfinfo", "pdftoppm")),
     )

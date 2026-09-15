@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 import subprocess
@@ -21,6 +21,22 @@ class PipelineError(RuntimeError):
         super().__init__(detail)
         self.stage = stage
         self.detail = detail
+
+
+PDF_IMPORT_RESOLUTION = 300
+
+
+def parse_pdf_page_count(output: str) -> int:
+    """Read the ``Pages:`` line of ``pdfinfo`` output, or 0 when absent."""
+
+    for line in output.splitlines():
+        key, separator, value = line.partition(":")
+        if separator and key.strip() == "Pages":
+            try:
+                return int(value.strip())
+            except ValueError:
+                return 0
+    return 0
 
 
 class ScanCancelled(RuntimeError):
@@ -233,7 +249,89 @@ class ScanPipeline:
         self._check_cancelled(*partial_files)
         if not original.is_file() or original.stat().st_size == 0:
             raise PipelineError("acquisition", "The scanner returned an empty image")
+        return self._recognize(page_id, options)
 
+    def pdf_page_count(self, pdf_path: str) -> int:
+        """Return the number of pages of a PDF, using poppler's ``pdfinfo``."""
+
+        self._check_cancelled()
+        try:
+            result = self._run(["pdfinfo", pdf_path], 60)
+        except ScanCancelled:
+            raise
+        except (OSError, subprocess.SubprocessError) as error:
+            raise PipelineError("import", str(error)) from error
+        self._check_cancelled()
+        if result.returncode != 0:
+            raise PipelineError("import", result.stderr.strip() or "pdfinfo failed")
+        count = parse_pdf_page_count(result.stdout)
+        if count < 1:
+            raise PipelineError("import", "The PDF contains no page")
+        return count
+
+    def import_pdf_page(self, pdf_path: str, page_number: int, options: ScanOptions) -> Page:
+        """Render one PDF page as a grayscale original, then recognize it like a scan."""
+
+        options = replace(options, resolution=PDF_IMPORT_RESOLUTION, mode="Gray")
+        page_id = f"page-{uuid.uuid4().hex}"
+        original = self.work_directory / f"{page_id}-original.pnm"
+        render_prefix = self.work_directory / f"{page_id}-render"
+        rendered = render_prefix.with_name(render_prefix.name + ".pgm")
+        partial_files = self._page_files(page_id) + (rendered,)
+        self._check_cancelled()
+        try:
+            result = self._run(
+                [
+                    "pdftoppm",
+                    "-r",
+                    str(PDF_IMPORT_RESOLUTION),
+                    "-gray",
+                    "-f",
+                    str(page_number),
+                    "-l",
+                    str(page_number),
+                    "-singlefile",
+                    pdf_path,
+                    str(render_prefix),
+                ],
+                180,
+            )
+        except ScanCancelled:
+            self._check_cancelled(*partial_files)
+            raise
+        except (OSError, subprocess.SubprocessError) as error:
+            self._check_cancelled(*partial_files)
+            raise PipelineError("import", str(error)) from error
+        self._check_cancelled(*partial_files)
+        if result.returncode != 0 or not rendered.is_file() or rendered.stat().st_size == 0:
+            rendered.unlink(missing_ok=True)
+            raise PipelineError("import", result.stderr.strip() or "pdftoppm failed")
+        rendered.replace(original)
+        try:
+            return self._recognize(page_id, options)
+        except PipelineError:
+            if self._canceller.cancelled:
+                self._check_cancelled(*partial_files)
+            raise
+
+    def discard_page_files(self, page_id: str) -> None:
+        """Delete the working files of a page that will not be kept."""
+
+        for path in self._page_files(page_id):
+            path.unlink(missing_ok=True)
+
+    def _page_files(self, page_id: str) -> tuple[Path, Path, Path]:
+        return (
+            self.work_directory / f"{page_id}-original.pnm",
+            self.work_directory / f"{page_id}-oriented.pnm",
+            self.work_directory / f"{page_id}-processed.pnm",
+        )
+
+    def _recognize(self, page_id: str, options: ScanOptions) -> Page:
+        """Orient, preprocess, and recognize a page whose original is in place."""
+
+        original, oriented, processed = self._page_files(page_id)
+        partial_files = (original, oriented, processed)
         orientation = (
             self._detect_orientation(original, options.resolution)
             if options.auto_orientation
