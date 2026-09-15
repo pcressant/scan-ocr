@@ -53,11 +53,15 @@ def build_layout(
 
 
 def page_index_at(spans: Sequence[PageSpan], offset: int) -> int | None:
-    """Return the page owning an offset, from its heading to the next heading."""
+    """Return the page owning an offset.
+
+    A page heading starts with the newline ending the previous page, so the
+    offset of that newline still belongs to the previous page's last line.
+    """
 
     if not spans:
         return None
-    for index in range(len(spans) - 1, -1, -1):
-        if offset >= spans[index].heading_start:
+    for index in range(len(spans) - 1, 0, -1):
+        if offset > spans[index].heading_start:
             return index
     return 0

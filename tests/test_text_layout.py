@@ -36,7 +36,8 @@ class TextLayoutTests(unittest.TestCase):
         text, spans = build_layout(pages, heading)
         self.assertEqual(page_index_at(spans, 0), 0)
         self.assertEqual(page_index_at(spans, spans[0].body_end), 0)
-        self.assertEqual(page_index_at(spans, spans[1].heading_start), 1)
+        self.assertEqual(page_index_at(spans, spans[1].heading_start), 0)
+        self.assertEqual(page_index_at(spans, spans[1].heading_start + 1), 1)
         self.assertEqual(page_index_at(spans, len(text)), 1)
 
     def test_body_text(self):
