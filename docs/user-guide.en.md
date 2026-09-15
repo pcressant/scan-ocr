@@ -146,6 +146,23 @@ the same orientation detection, preprocessing, and recognition as a scanned page
 The OCR language and the other OCR preferences apply; the scanner resolution and
 mode do not. The PDF file itself is never modified.
 
+### Checking the orientation of an imported PDF
+
+With **Automatic Orientation** on, each PDF page placed sideways or upside down is
+detected and turned upright, exactly like a scanned page. To let you check the PDF,
+the title line of the first imported page ends with an import report, which Orca
+reads first, for example:
+
+- "Page 3. Import of letter.pdf: PDF pages turned upright: 2 (180 degrees), 5 (90
+  degrees)". The numbers are page numbers in the PDF and the correction applied;
+- "Import of letter.pdf: no page needed turning";
+- "Import of letter.pdf: automatic orientation is off".
+
+The report is part of the protected title, so it is not exported with the text. It
+disappears at the next scan or import. To keep a corrected copy of the PDF, use
+**Export Images as PDF…**; to change a page's orientation yourself, use its
+Rotation menu or Alt+Left and Alt+Right.
+
 Press **Escape** or activate **Cancel Import** to stop: no page of that PDF is added.
 If a page cannot be read, ScanOCR reports the error and adds no page of that PDF.
 

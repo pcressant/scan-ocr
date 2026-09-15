@@ -155,6 +155,24 @@ reconnaissance qu'une page numérisée. La langue de l'OCR et les autres réglag
 d'OCR s'appliquent ; la résolution et le mode du scanner non. Le fichier PDF
 lui-même n'est jamais modifié.
 
+### Contrôler l'orientation d'un PDF importé
+
+Avec **Orientation automatique** activée, chaque page du PDF posée de travers ou à
+l'envers est détectée et redressée, exactement comme une page numérisée. Pour vous
+permettre de contrôler le PDF, la ligne de titre de la première page importée se
+termine par un compte rendu d'import, qu'Orca lit en premier, par exemple :
+
+- « Page 3. Import de lettre.pdf : pages du PDF redressées : 2 (180 degrés), 5 (90
+  degrés) ». Les numéros sont ceux des pages dans le PDF, suivis de la correction
+  appliquée ;
+- « Import de lettre.pdf : aucune page à redresser » ;
+- « Import de lettre.pdf : orientation automatique désactivée ».
+
+Ce compte rendu fait partie du titre protégé : il n'est pas exporté avec le texte.
+Il disparaît à la numérisation ou à l'import suivant. Pour garder une copie corrigée
+du PDF, utilisez **Exporter les images en PDF…** ; pour changer vous-même
+l'orientation d'une page, utilisez son menu Rotation ou Alt+Gauche et Alt+Droite.
+
 Appuyez sur **Échap** ou activez **Annuler l'import** pour arrêter : aucune page de
 ce PDF n'est ajoutée. Si une page ne peut pas être lue, ScanOCR signale l'erreur et
 n'ajoute aucune page de ce PDF.

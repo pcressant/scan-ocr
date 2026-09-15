@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Sequence
+from typing import Callable, Mapping, Sequence
 
 from .model import Page
 
@@ -25,23 +25,27 @@ def body_text(page_text: str) -> str:
 
 
 def build_layout(
-    pages: Sequence[Page], heading: Callable[[int], str]
+    pages: Sequence[Page],
+    heading: Callable[[int], str],
+    notes: Mapping[str, str] | None = None,
 ) -> tuple[str, tuple[PageSpan, ...]]:
     """Return the document text and each page's span.
 
     With several pages, every page body is preceded by its own heading line and
-    consecutive pages are separated by exactly one newline.
+    consecutive pages are separated by exactly one newline. A note attached to a
+    page is appended to its heading line, and gives a single page a heading.
     """
 
-    if len(pages) == 1:
-        body = body_text(pages[0].text)
-        return body, (PageSpan(pages[0].id, 0, 0, len(body)),)
-
+    notes = notes or {}
+    several = len(pages) > 1
     parts: list[str] = []
     spans: list[PageSpan] = []
     offset = 0
     for position, page in enumerate(pages, start=1):
-        prefix = ("" if position == 1 else "\n") + heading(position) + "\n"
+        title = ". ".join(
+            part for part in (heading(position) if several else "", notes.get(page.id, "")) if part
+        )
+        prefix = (("" if position == 1 else "\n") + title + "\n") if title else ""
         body = body_text(page.text)
         heading_start = offset
         body_start = offset + len(prefix)

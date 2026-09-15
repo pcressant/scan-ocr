@@ -543,3 +543,19 @@ msgstr "Annuler l’import"
 
 msgid "Cancel the import (Escape)"
 msgstr "Annuler l’import (Échap)"
+
+#, python-brace-format
+msgid "Import of {name}: automatic orientation is off"
+msgstr "Import de {name} : orientation automatique désactivée"
+
+#, python-brace-format
+msgid "{page} ({degrees} degrees)"
+msgstr "{page} ({degrees} degrés)"
+
+#, python-brace-format
+msgid "Import of {name}: no page needed turning"
+msgstr "Import de {name} : aucune page à redresser"
+
+#, python-brace-format
+msgid "Import of {name}: PDF pages turned upright: {pages}"
+msgstr "Import de {name} : pages du PDF redressées : {pages}"

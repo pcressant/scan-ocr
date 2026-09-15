@@ -238,6 +238,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._add_action("previous-page", self._on_previous_page)
         self._add_action("import-pdf", self._on_import_pdf)
         self._pending_imports: list[str] = []
+        # Report of the latest PDF import, shown on the first imported page heading.
+        self._heading_notes: dict[str, str] = {}
         self._progress_toast: Adw.Toast | None = None
         self._working_in_text = False
         self._work_shut_down = False
@@ -347,7 +349,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         )
         future = self.executor.submit(self._import_pages, path, options)
         future.add_done_callback(
-            lambda completed: GLib.idle_add(self._on_import_finished, completed)
+            lambda completed: GLib.idle_add(
+                self._on_import_finished, completed, path, options.auto_orientation
+            )
         )
         return GLib.SOURCE_REMOVE
 
@@ -382,7 +386,23 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._progress_toast.set_priority(Adw.ToastPriority.HIGH)
         self.toast_overlay.add_toast(self._progress_toast)
 
-    def _on_import_finished(self, future: Future[list[Page]]) -> bool:
+    def _import_report(self, name: str, pages: list[Page], auto_orientation: bool) -> str:
+        if not auto_orientation:
+            return _("Import of {name}: automatic orientation is off").format(name=name)
+        turned = [
+            _("{page} ({degrees} degrees)").format(page=number, degrees=page.orientation)
+            for number, page in enumerate(pages, start=1)
+            if page.orientation
+        ]
+        if not turned:
+            return _("Import of {name}: no page needed turning").format(name=name)
+        return _("Import of {name}: PDF pages turned upright: {pages}").format(
+            name=name, pages=", ".join(turned)
+        )
+
+    def _on_import_finished(
+        self, future: Future[list[Page]], path: str, auto_orientation: bool
+    ) -> bool:
         self._set_scan_busy(False)
         if self._progress_toast is not None:
             self._progress_toast.dismiss()
@@ -400,6 +420,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             pages = []
 
         if pages:
+            self._heading_notes = {
+                pages[0].id: self._import_report(Path(path).name, pages, auto_orientation)
+            }
             for page in pages:
                 self.document.add_page(page)
             first = pages[0]
@@ -444,6 +467,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             GLib.idle_add(self._start_next_import)
             return GLib.SOURCE_REMOVE
 
+        self._heading_notes.clear()
         self.document.add_page(page)
         self._rebuild_page_list()
         page.caret_offset = 0
@@ -769,7 +793,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             text_buffer.delete_mark(body)
         self._page_marks.clear()
 
-        text, spans = build_layout(self.document.pages, self._heading)
+        text, spans = build_layout(self.document.pages, self._heading, self._heading_notes)
         self._loading_text = True
         text_buffer.begin_irreversible_action()
         text_buffer.set_text(text)
@@ -837,7 +861,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         """Whether an insertion (end is None) or deletion touches a page heading."""
 
         spans = self._page_spans()
-        if len(spans) < 2:
+        if not any(span.body_start > span.heading_start for span in spans):
             return False
         for index, span in enumerate(spans):
             if end is None:

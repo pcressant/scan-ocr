@@ -343,3 +343,8 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
    the scan.
 7. Hide `pdftoppm` from PATH; confirm Import PDF is unavailable and scanning still
    works.
+8. Import a PDF whose pages are placed at 0, 90, 180, and 270 degrees with
+   Automatic Orientation on. Confirm that Say All starts with the report naming
+   the PDF pages turned upright and their correction, that the recognized text of
+   every page is correct, and that exported text does not contain the report.
+   Repeat with Automatic Orientation off and with an upright PDF.

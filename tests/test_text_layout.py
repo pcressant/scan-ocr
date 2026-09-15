@@ -31,6 +31,18 @@ class TextLayoutTests(unittest.TestCase):
         self.assertEqual(text[spans[1].heading_start : spans[1].body_start], "\nPage 2\n")
         self.assertEqual(spans[0].heading_start, 0)
 
+    def test_notes_extend_headings_and_give_a_single_page_a_heading(self):
+        text, spans = build_layout(
+            [Page("a", None, "Only page")], heading, {"a": "Import note"}
+        )
+        self.assertEqual(text, "Import note\nOnly page")
+        self.assertEqual(spans, (PageSpan("a", 0, 12, 21),))
+
+        pages = [Page("a", None, "First"), Page("b", None, "Second")]
+        text, spans = build_layout(pages, heading, {"b": "Import note"})
+        self.assertEqual(text, "Page 1\nFirst\nPage 2. Import note\nSecond")
+        self.assertEqual(text[spans[1].body_start : spans[1].body_end], "Second")
+
     def test_page_at_offset(self):
         pages = [Page("a", None, "First"), Page("b", None, "Second")]
         text, spans = build_layout(pages, heading)
