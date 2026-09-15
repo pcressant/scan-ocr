@@ -1715,14 +1715,16 @@ class ScanOCRApplication(Adw.Application):
             self._show_help_error(_("The user manual is not installed."), window)
             return
 
-        def launched(launcher: Gtk.UriLauncher, result: Gio.AsyncResult) -> None:
+        def launched(launcher: Gtk.FileLauncher, result: Gio.AsyncResult) -> None:
             try:
                 launcher.launch_finish(result)
             except GLib.Error as error:
                 if not error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
                     self._show_help_error(error.message, window)
 
-        Gtk.UriLauncher.new(guide.as_uri()).launch(window, None, launched)
+        # A file launcher, not a URI launcher: the desktop portal refuses file:// URIs
+        # but opens local files passed by descriptor with their default application.
+        Gtk.FileLauncher.new(Gio.File.new_for_path(str(guide))).launch(window, None, launched)
 
     def _show_help_error(self, detail: str, window: Gtk.Window | None) -> None:
         dialog = Adw.AlertDialog()
