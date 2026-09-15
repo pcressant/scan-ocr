@@ -13,7 +13,7 @@ disponible dans [user-guide.en.md](user-guide.en.md).
 1. Lancer ScanOCR
 2. La fenêtre
 3. Se déplacer au clavier
-4. Numériser une page
+4. Numériser une page ou importer un PDF
 5. Lire et corriger le texte
 6. Gérer les pages
 7. L'image de la page et son menu contextuel
@@ -100,7 +100,7 @@ Déplacer le focus ailleurs ne change pas la sélection. Des actions comme Suppr
 la page sélectionnée, Enregistrer la page en PNG et Imprimer la page utilisent la
 page sélectionnée.
 
-## 4. Numériser une page
+## 4. Numériser une page ou importer un PDF
 
 1. Posez la feuille sur la vitre du scanner.
 2. Appuyez sur **Alt+S**, ou activez le bouton **Numériser**.
@@ -133,6 +133,45 @@ reconnaît le texte dans le bon sens. Vous pouvez désactiver cette détection d
 Paramètres avec **Orientation automatique**. L'orientation de chaque page est
 annoncée comme description de son entrée dans la liste, par exemple
 « Orientation : 180 degrés ».
+
+### Importer un PDF
+
+ScanOCR peut reconnaître le texte d'un PDF composé d'images de pages, par exemple
+un document numérisé ailleurs.
+
+1. Appuyez sur **Ctrl+O**, ou choisissez **Importer un PDF…** dans le Menu
+   principal.
+2. Choisissez le fichier PDF dans la boîte d'ouverture standard.
+3. ScanOCR annonce « Import de … Appuyez sur Échap pour annuler. », puis
+   « Page 1 sur 5 reconnue », « Page 2 sur 5 reconnue », etc. Le bouton Numériser
+   devient **Annuler l'import**.
+4. Quand toutes les pages sont reconnues, elles sont ajoutées d'un coup à la fin du
+   document, le curseur est placé au début de la première page importée et, avec
+   l'extension Orca, Orca lit à partir de là.
+
+Chaque page du PDF est convertie en image en niveaux de gris à 300 points par pouce,
+puis passe par la même détection d'orientation, le même prétraitement et la même
+reconnaissance qu'une page numérisée. La langue de l'OCR et les autres réglages
+d'OCR s'appliquent ; la résolution et le mode du scanner non. Le fichier PDF
+lui-même n'est jamais modifié.
+
+Appuyez sur **Échap** ou activez **Annuler l'import** pour arrêter : aucune page de
+ce PDF n'est ajoutée. Si une page ne peut pas être lue, ScanOCR signale l'erreur et
+n'ajoute aucune page de ce PDF.
+
+Vous pouvez aussi importer depuis un terminal :
+
+```sh
+nix run . -- document.pdf
+```
+
+Plusieurs fichiers PDF peuvent être donnés en une fois ; ils sont importés l'un
+après l'autre. Si ScanOCR est déjà ouvert, le PDF est importé dans la fenêtre
+ouverte. Un PDF choisi pendant une numérisation ou un autre import est importé
+ensuite.
+
+L'import PDF nécessite les commandes `pdfinfo` et `pdftoppm` de Poppler. Sans elles,
+Importer un PDF est indisponible et tout le reste fonctionne.
 
 ## 5. Lire et corriger le texte
 
@@ -289,7 +328,8 @@ ScanOCR se ferme immédiatement.
 ### Général
 
 - **Alt+S** : numériser une page
-- **Échap** : annuler une numérisation en cours
+- **Ctrl+O** : importer un PDF
+- **Échap** : annuler une numérisation ou un import en cours
 - **F10** : ouvrir le Menu principal
 - **F1** : ouvrir le manuel de l'utilisateur
 - **Ctrl+?** : afficher les raccourcis clavier
@@ -334,5 +374,8 @@ ScanOCR se ferme immédiatement.
   ScanOCR est installée, approuvée et activée, réinstallez-la après une mise à jour et
   redémarrez Orca avec `orca --replace`. ScanOCR continue de fonctionner ; vous pouvez
   lancer la lecture vous-même.
+- **Importer un PDF est indisponible ou l'import échoue** : installez Poppler
+  (`pdfinfo` et `pdftoppm`). Un PDF protégé par mot de passe ou endommagé ne peut
+  pas être importé.
 - **L'imprimante par défaut est indisponible** : allumez l'imprimante, ou choisissez
   une autre imprimante dans la boîte d'impression ou dans les Paramètres.

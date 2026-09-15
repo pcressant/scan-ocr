@@ -83,6 +83,7 @@ projectPkgs.mkShell {
     projectPkgs.sane-backends
     tesseract
     projectPkgs.unpaper
+    projectPkgs.poppler-utils
   ];
   shellHook = ''
     export SCANOCR_LOCALE_DIR="${translations}/share/locale"

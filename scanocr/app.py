@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+import sys
 from dataclasses import replace
 from typing import Callable, Iterable
 import gi
@@ -163,6 +165,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         page_menu.append(_("Print Page…"), "win.print-page")
 
         document_menu = Gio.Menu()
+        document_menu.append(_("Import PDF…"), "win.import-pdf")
         document_menu.append(_("Remove Last Page"), "win.remove-last")
         document_menu.append(_("Clear Document…"), "win.clear-document")
         document_menu.append(_("Export Text…"), "win.export-text")
@@ -233,6 +236,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._add_action("cancel-scan", self._on_cancel_scan)
         self._add_action("next-page", self._on_next_page)
         self._add_action("previous-page", self._on_previous_page)
+        self._add_action("import-pdf", self._on_import_pdf)
+        self._pending_imports: list[str] = []
+        self._progress_toast: Adw.Toast | None = None
         self._working_in_text = False
         self._close_confirmed = False
         self._work_shut_down = False
@@ -266,7 +272,10 @@ class ScanOCRWindow(Adw.ApplicationWindow):
     def _on_scan(self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None) -> None:
         if self._scan_in_progress:
             return
-        options = ScanOptions(
+        self._start_scan(self._scan_options())
+
+    def _scan_options(self) -> ScanOptions:
+        return ScanOptions(
             preferred_device=self.settings.scanner_device,
             resolution=self.settings.scan_resolution,
             mode=self.settings.scan_mode,
@@ -276,7 +285,136 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             preprocess=self.settings.preprocess,
             auto_orientation=self.settings.auto_orientation,
         )
-        self._start_scan(options)
+
+    def _on_import_pdf(
+        self, _action: Gio.SimpleAction, _parameter: GLib.Variant | None
+    ) -> None:
+        focus = self.get_focus()
+        file_filter = Gtk.FileFilter()
+        file_filter.set_name(_("PDF documents"))
+        file_filter.add_mime_type("application/pdf")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(file_filter)
+        dialog = Gtk.FileDialog()
+        dialog.set_title(_("Import PDF"))
+        dialog.set_modal(True)
+        dialog.set_filters(filters)
+        dialog.set_default_filter(file_filter)
+
+        def chosen(file_dialog: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+            try:
+                pdf = file_dialog.open_finish(result)
+            except GLib.Error:
+                pdf = None
+            self._restore_focus(focus)
+            if pdf is not None:
+                self.import_pdf_file(pdf)
+
+        dialog.open(self, None, chosen)
+
+    def import_pdf_file(self, pdf: Gio.File) -> None:
+        """Import a PDF now, or after the running scan or import."""
+
+        path = pdf.get_path()
+        if path is None:
+            self._show_export_error(
+                _("PDF Import Unavailable"),
+                _("Only local PDF files can be imported: {uri}").format(uri=pdf.get_uri()),
+            )
+            return
+        if not self.capabilities.pdf_import_available:
+            self._show_export_error(
+                _("PDF Import Unavailable"),
+                _("PDF import needs the pdfinfo and pdftoppm commands from Poppler."),
+            )
+            return
+        self._pending_imports.append(path)
+        if self._scan_in_progress:
+            self.toast_overlay.add_toast(
+                Adw.Toast.new(_("The PDF will be imported after the current task."))
+            )
+            return
+        self._start_next_import()
+
+    def _start_next_import(self) -> bool:
+        if self._scan_in_progress or not self._pending_imports:
+            return GLib.SOURCE_REMOVE
+        path = self._pending_imports.pop(0)
+        options = self._scan_options()
+        self.pipeline.reset_cancellation()
+        self._set_scan_busy(True, importing=True)
+        self._show_progress(
+            _("Importing {name}… Press Escape to cancel.").format(name=Path(path).name)
+        )
+        future = self.executor.submit(self._import_pages, path, options)
+        future.add_done_callback(
+            lambda completed: GLib.idle_add(self._on_import_finished, completed)
+        )
+        return GLib.SOURCE_REMOVE
+
+    def _import_pages(self, path: str, options: ScanOptions) -> list[Page]:
+        """Worker thread: recognize every page; keep none unless all succeed."""
+
+        pages: list[Page] = []
+        try:
+            total = self.pipeline.pdf_page_count(path)
+            for number in range(1, total + 1):
+                pages.append(self.pipeline.import_pdf_page(path, number, options))
+                GLib.idle_add(self._on_import_progress, number, total)
+        except BaseException:
+            for page in pages:
+                self.pipeline.discard_page_files(page.id)
+            raise
+        return pages
+
+    def _on_import_progress(self, number: int, total: int) -> bool:
+        if self._scan_in_progress:
+            self._show_progress(
+                _("Page {position} of {total} recognized").format(position=number, total=total)
+            )
+        return GLib.SOURCE_REMOVE
+
+    def _show_progress(self, message: str) -> None:
+        """Replace the previous progress message instead of queueing many toasts."""
+
+        if self._progress_toast is not None:
+            self._progress_toast.dismiss()
+        self._progress_toast = Adw.Toast.new(message)
+        self._progress_toast.set_priority(Adw.ToastPriority.HIGH)
+        self.toast_overlay.add_toast(self._progress_toast)
+
+    def _on_import_finished(self, future: Future[list[Page]]) -> bool:
+        self._set_scan_busy(False)
+        if self._progress_toast is not None:
+            self._progress_toast.dismiss()
+            self._progress_toast = None
+        try:
+            pages = future.result()
+        except ScanCancelled:
+            self.toast_overlay.add_toast(Adw.Toast.new(_("Import cancelled")))
+            pages = []
+        except PipelineError as error:
+            self._show_pipeline_error(error)
+            pages = []
+        except Exception as error:
+            self._show_pipeline_error(PipelineError("import", str(error)))
+            pages = []
+
+        if pages:
+            for page in pages:
+                self.document.add_page(page)
+            first = pages[0]
+            self.document.select(first.id)
+            self._rebuild_page_list()
+            first.caret_offset = 0
+            self._rebuild_text()
+            self._place_caret_at_page_start(first.id)
+            self.text_view.grab_focus()
+            # Say All starts at the first imported page and continues to the end.
+            GLib.idle_add(self._reset_new_page_caret, first.id, _NEW_PAGE_READY_ATTEMPTS)
+            self._update_action_states()
+        GLib.idle_add(self._start_next_import)
+        return GLib.SOURCE_REMOVE
 
     def _start_scan(self, options: ScanOptions) -> None:
         self.pipeline.reset_cancellation()
@@ -293,15 +431,18 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             page = future.result()
         except ScanCancelled:
             self.toast_overlay.add_toast(Adw.Toast.new(_("Scan cancelled")))
+            GLib.idle_add(self._start_next_import)
             return GLib.SOURCE_REMOVE
         except ScannerSelectionRequired as error:
             self._ask_for_scanner(error.devices, options)
             return GLib.SOURCE_REMOVE
         except PipelineError as error:
             self._show_pipeline_error(error)
+            GLib.idle_add(self._start_next_import)
             return GLib.SOURCE_REMOVE
         except Exception as error:
             self._show_pipeline_error(PipelineError("scan", str(error)))
+            GLib.idle_add(self._start_next_import)
             return GLib.SOURCE_REMOVE
 
         self.document.add_page(page)
@@ -316,18 +457,26 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             _NEW_PAGE_READY_ATTEMPTS,
         )
         self._update_action_states()
+        GLib.idle_add(self._start_next_import)
         return GLib.SOURCE_REMOVE
 
-    def _set_scan_busy(self, busy: bool) -> None:
+    def _set_scan_busy(self, busy: bool, importing: bool = False) -> None:
         self._scan_in_progress = busy
         self._actions["scan"].set_enabled(not busy)
         self._actions["cancel-scan"].set_enabled(busy)
-        # The focused button keeps its focus: it switches to cancelling the scan.
-        self.scan_button.set_action_name("win.cancel-scan" if busy else "win.scan")
-        self.scan_button.set_label(_("Cancel Scan") if busy else _("Scan"))
-        self.scan_button.set_tooltip_text(
-            _("Cancel the scan (Escape)") if busy else _("Scan a page (Alt+S)")
+        self._actions["import-pdf"].set_enabled(
+            self.capabilities.pdf_import_available and not busy
         )
+        # The focused button keeps its focus: it switches to cancelling the task.
+        self.scan_button.set_action_name("win.cancel-scan" if busy else "win.scan")
+        if not busy:
+            label, tooltip = _("Scan"), _("Scan a page (Alt+S)")
+        elif importing:
+            label, tooltip = _("Cancel Import"), _("Cancel the import (Escape)")
+        else:
+            label, tooltip = _("Cancel Scan"), _("Cancel the scan (Escape)")
+        self.scan_button.set_label(label)
+        self.scan_button.set_tooltip_text(tooltip)
 
     def _on_cancel_scan(
         self, _action: Gio.SimpleAction | None, _parameter: GLib.Variant | None
@@ -363,6 +512,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 
         def selected(_dialog: Adw.AlertDialog, response: str) -> None:
             if not response.startswith("scanner-"):
+                GLib.idle_add(self._start_next_import)
                 return
             index = int(response.removeprefix("scanner-"))
             self._session_device = devices[index].device_id
@@ -378,6 +528,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             "preprocessing": _("preprocessing"),
             "ocr": _("OCR"),
             "scan": _("scan processing"),
+            "import": _("PDF import"),
         }
         dialog = Adw.AlertDialog()
         dialog.set_heading(_("Scan Failed"))
@@ -962,6 +1113,9 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._actions["orientation"].set_enabled(has_page)
         self._actions["orientation"].set_state(
             GLib.Variant.new_int32(self.document.selected_page.orientation if has_page else 0)
+        )
+        self._actions["import-pdf"].set_enabled(
+            self.capabilities.pdf_import_available and not self._scan_in_progress
         )
         self._actions["next-page"].set_enabled(len(self.document.pages) > 1)
         self._actions["previous-page"].set_enabled(len(self.document.pages) > 1)
@@ -1632,6 +1786,8 @@ class ScanOCRApplication(Adw.Application):
     def __init__(self) -> None:
         super().__init__()
         self.set_application_id(APPLICATION_ID)
+        # `scanocr document.pdf` imports the PDF, in the running instance if any.
+        self.set_flags(Gio.ApplicationFlags.HANDLES_OPEN)
         self.page_ready: PageReadyEmitter | None = None
         self.settings: AppSettings | None = None
         self.capabilities: RuntimeCapabilities | None = None
@@ -1670,6 +1826,7 @@ class ScanOCRApplication(Adw.Application):
         self.set_accels_for_action("win.export-pdf", ["<Control><Shift>e"])
         self.set_accels_for_action("win.print-page", ["<Control>p"])
         self.set_accels_for_action("win.print-document", ["<Control><Shift>p"])
+        self.set_accels_for_action("win.import-pdf", ["<Control>o"])
         self.set_accels_for_action("win.next-page", ["<Control>Page_Down"])
         self.set_accels_for_action("win.previous-page", ["<Control>Page_Up"])
         self.set_accels_for_action("app.quit", ["<Control>q"])
@@ -1745,6 +1902,7 @@ class ScanOCRApplication(Adw.Application):
         dialog.set_body(
             _(
                 "Scan: Alt+S\n"
+                "Import a PDF: Ctrl+O\n"
                 "Open the main menu: F10\n"
                 "Open the user manual: F1\n"
                 "Switch between pages and text: F6\n"
@@ -1759,7 +1917,7 @@ class ScanOCRApplication(Adw.Application):
                 "Print document: Ctrl+Shift+P\n"
                 "Next page in the text: Ctrl+Page Down\n"
                 "Previous page in the text: Ctrl+Page Up\n"
-                "Cancel a running scan: Escape\n"
+                "Cancel a running scan or import: Escape\n"
                 "Quit: Ctrl+Q"
             )
         )
@@ -1778,6 +1936,13 @@ class ScanOCRApplication(Adw.Application):
             self._main_window.close()
         else:
             self.quit()
+
+    def do_open(self, files: list[Gio.File], _n_files: int, _hint: str) -> None:
+        self.do_activate()
+        if self._main_window is None:
+            return
+        for pdf in files:
+            self._main_window.import_pdf_file(pdf)
 
     def do_activate(self) -> None:
         if self.capabilities is None or self.settings is None:
@@ -1845,4 +2010,4 @@ class ScanOCRApplication(Adw.Application):
 
 def main() -> int:
     GLib.set_prgname(APPLICATION_NAME)
-    return ScanOCRApplication().run(None)
+    return ScanOCRApplication().run(sys.argv)

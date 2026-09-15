@@ -48,6 +48,7 @@
             pkgs.sane-backends
             tesseract
             pkgs.unpaper
+            pkgs.poppler-utils
           ];
           translations =
             pkgs.runCommand "scanocr-translations"
@@ -196,6 +197,7 @@
               pkgs.sane-backends
               local.tesseract
               pkgs.unpaper
+              pkgs.poppler-utils
             ];
             shellHook = ''
               export SCANOCR_LOCALE_DIR="${local.translations}/share/locale"

@@ -326,3 +326,22 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
 8. In Preferences, make scanner option reading fail (for example by unplugging
    the scanner after discovery and reselecting it). Confirm that the Scanner row
    subtitle reports the error.
+
+## 17. PDF import
+
+1. Press Ctrl+O, choose a multi-page image PDF, and confirm the start message and
+   one "Page N of M recognized" message per page are announced without queueing
+   long backlogs. The Scan button reads Cancel Import during the import.
+2. When the import ends, confirm all pages are added at once after the existing
+   pages, the caret is on the first imported page, and Orca Say All starts there.
+3. Press Escape during an import; confirm "Import cancelled" and that no page of
+   that PDF is added.
+4. Import a password-protected or non-PDF file; confirm an accessible error names
+   the PDF import step.
+5. Run `nix run . -- first.pdf second.pdf` and confirm both are imported in order.
+   With ScanOCR already open, run `nix run . -- third.pdf` and confirm it is
+   imported into the open window.
+6. Start a scan, choose Import PDF during it, and confirm the PDF is imported after
+   the scan.
+7. Hide `pdftoppm` from PATH; confirm Import PDF is unavailable and scanning still
+   works.

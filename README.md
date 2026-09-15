@@ -2,7 +2,10 @@
 
 ScanOCR is a small accessible GNOME application which acquires one flatbed page
 through SANE, detects its orientation, preprocesses it, and recognizes its text.
-It deliberately does not implement ADF, duplex, or PDF import yet.
+It deliberately does not implement ADF or duplex yet. Image PDFs can be imported
+from the Main Menu (Ctrl+O) or with `scanocr document.pdf`; each page is rendered
+in gray at 300 dpi by Poppler (`pdfinfo`, `pdftoppm`, optional) and recognized like
+a scan.
 
 User guides: [English](docs/user-guide.en.md) and [français](docs/user-guide.fr.md).
 The Nix package converts them to HTML with pandoc; **User Manual** (F1) opens the

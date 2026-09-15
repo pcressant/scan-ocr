@@ -12,7 +12,7 @@ available in [user-guide.fr.md](user-guide.fr.md).
 1. Starting ScanOCR
 2. The window
 3. Moving around with the keyboard
-4. Scanning a page
+4. Scanning a page or importing a PDF
 5. Reading and correcting the text
 6. Managing pages
 7. The page image and its context menu
@@ -95,7 +95,7 @@ the page you were last working on:
 Moving focus elsewhere does not change the selection. Actions such as Remove
 Selected Page, Save Page as PNG, and Print Page use the selected page.
 
-## 4. Scanning a page
+## 4. Scanning a page or importing a PDF
 
 1. Put the sheet on the scanner glass.
 2. Press **Alt+S**, or activate the **Scan** button.
@@ -126,6 +126,41 @@ If a sheet is placed sideways or upside down, ScanOCR normally detects it and
 recognizes the text in the right direction. You can turn this off in Preferences
 with **Automatic Orientation**. The detected orientation of each page is spoken as
 the description of its list entry, for example "Orientation: 180 degrees".
+
+### Importing a PDF
+
+ScanOCR can recognize the text of a PDF made of page images, such as a document
+scanned elsewhere.
+
+1. Press **Ctrl+O**, or choose **Import PDF…** in the Main Menu.
+2. Choose the PDF file in the standard open dialog.
+3. ScanOCR announces "Importing … Press Escape to cancel." and then "Page 1 of 5
+   recognized", "Page 2 of 5 recognized", and so on. The Scan button becomes
+   **Cancel Import**.
+4. When every page is recognized, all pages are added at the end of the document at
+   once, the caret is placed at the start of the first imported page, and, with the
+   Orca extension, Orca reads from there.
+
+Each PDF page is converted to a gray image at 300 dots per inch, then goes through
+the same orientation detection, preprocessing, and recognition as a scanned page.
+The OCR language and the other OCR preferences apply; the scanner resolution and
+mode do not. The PDF file itself is never modified.
+
+Press **Escape** or activate **Cancel Import** to stop: no page of that PDF is added.
+If a page cannot be read, ScanOCR reports the error and adds no page of that PDF.
+
+You can also import from a terminal:
+
+```sh
+nix run . -- document.pdf
+```
+
+Several PDF files can be given at once; they are imported one after another. If
+ScanOCR is already open, the PDF is imported into the open window. A PDF chosen
+while a scan or another import is running is imported afterwards.
+
+PDF import needs the `pdfinfo` and `pdftoppm` commands from Poppler. Without them,
+Import PDF is unavailable and everything else keeps working.
 
 ## 5. Reading and correcting the text
 
@@ -269,7 +304,8 @@ When ScanOCR closes, the scanned images and temporary copies are deleted.
 ### General
 
 - **Alt+S**: scan a page
-- **Escape**: cancel a running scan
+- **Ctrl+O**: import a PDF
+- **Escape**: cancel a running scan or import
 - **F10**: open the Main Menu
 - **F1**: open the user manual
 - **Ctrl+?**: show keyboard shortcuts
@@ -313,5 +349,7 @@ When ScanOCR closes, the scanned images and temporary copies are deleted.
   installed, approved, and enabled, reinstall it after an update, and restart Orca
   with `orca --replace`. ScanOCR itself keeps working; you can start reading
   yourself.
+- **Import PDF is unavailable or the import fails**: install Poppler (`pdfinfo` and
+  `pdftoppm`). A password-protected or damaged PDF cannot be imported.
 - **The default printer is unavailable**: switch the printer on, or choose another
   printer in the print dialog or in Preferences.

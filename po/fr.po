@@ -272,6 +272,7 @@ msgstr "ScanOCR nécessite une connexion à la session D-Bus"
 #: scanocr/app.py:892
 msgid ""
 "Scan: Alt+S\n"
+"Import a PDF: Ctrl+O\n"
 "Open the main menu: F10\n"
 "Open the user manual: F1\n"
 "Switch between pages and text: F6\n"
@@ -286,10 +287,11 @@ msgid ""
 "Print document: Ctrl+Shift+P\n"
 "Next page in the text: Ctrl+Page Down\n"
 "Previous page in the text: Ctrl+Page Up\n"
-"Cancel a running scan: Escape\n"
+"Cancel a running scan or import: Escape\n"
 "Quit: Ctrl+Q"
 msgstr ""
 "Numériser : Alt+S\n"
+"Importer un PDF : Ctrl+O\n"
 "Ouvrir le menu principal : F10\n"
 "Ouvrir le manuel de l’utilisateur : F1\n"
 "Basculer entre les pages et le texte : F6\n"
@@ -304,7 +306,7 @@ msgstr ""
 "Imprimer le document : Ctrl+Maj+P\n"
 "Page suivante dans le texte : Ctrl+Page suivante\n"
 "Page précédente dans le texte : Ctrl+Page précédente\n"
-"Annuler une numérisation en cours : Échap\n"
+"Annuler une numérisation ou un import en cours : Échap\n"
 "Quitter : Ctrl+Q"
 
 msgid "Save Page as PNG…"
@@ -519,3 +521,42 @@ msgstr "Le manuel de l’utilisateur n’est pas installé."
 
 msgid "User Manual Could Not Be Opened"
 msgstr "Impossible d’ouvrir le manuel de l’utilisateur"
+
+msgid "Import PDF…"
+msgstr "Importer un PDF…"
+
+msgid "Import PDF"
+msgstr "Importer un PDF"
+
+msgid "PDF import"
+msgstr "import du PDF"
+
+msgid "PDF Import Unavailable"
+msgstr "Import PDF indisponible"
+
+#, python-brace-format
+msgid "Only local PDF files can be imported: {uri}"
+msgstr "Seuls les fichiers PDF locaux peuvent être importés : {uri}"
+
+msgid "PDF import needs the pdfinfo and pdftoppm commands from Poppler."
+msgstr "L’import PDF nécessite les commandes pdfinfo et pdftoppm de Poppler."
+
+msgid "The PDF will be imported after the current task."
+msgstr "Le PDF sera importé après la tâche en cours."
+
+#, python-brace-format
+msgid "Importing {name}… Press Escape to cancel."
+msgstr "Import de {name}… Appuyez sur Échap pour annuler."
+
+#, python-brace-format
+msgid "Page {position} of {total} recognized"
+msgstr "Page {position} sur {total} reconnue"
+
+msgid "Import cancelled"
+msgstr "Import annulé"
+
+msgid "Cancel Import"
+msgstr "Annuler l’import"
+
+msgid "Cancel the import (Escape)"
+msgstr "Annuler l’import (Échap)"
