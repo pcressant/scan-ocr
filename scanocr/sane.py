@@ -108,12 +108,13 @@ def acquire_page(
     destination: str,
     *,
     timeout: int = 300,
+    run=subprocess.run,
 ) -> None:
     """Acquire one flatbed page as PNM while preserving the raw command output."""
 
     with open(destination, "wb") as output:
         try:
-            result = subprocess.run(
+            result = run(
                 [
                     "scanimage",
                     "--device-name",
