@@ -180,6 +180,9 @@ impossible position, or leave text from a page that no longer exists.
 
 1. From the text, the list, and the Scan button, press F10 and confirm that the
    main menu opens each time and Escape returns focus to the previous widget.
+   Press F1, then choose **User Manual** in the main menu: the default browser
+   must open the French guide with a French interface and the English guide
+   with an English interface.
    Open the main menu and choose **Preferences** (or **Paramètres** in French).
 2. Confirm that Scanner, Resolution, Mode, OCR Language, Preprocessing,
    Automatic Orientation, and Interface Language are reachable and announced.

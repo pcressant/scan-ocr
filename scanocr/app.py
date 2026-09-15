@@ -33,6 +33,7 @@ from .printing import PagePrinter, PrinterDiscovery
 from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
 from .settings import AppSettings, effective_interface_language, effective_printer
 from .text_layout import PageSpan, build_layout, page_index_at
+from .user_guide import user_guide_path
 
 _NEW_PAGE_READY_ATTEMPTS = 40
 _NEW_PAGE_READY_RETRY_MS = 25
@@ -184,6 +185,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         application_menu = Gio.Menu()
         application_menu.append(_("Preferences"), "app.preferences")
         application_menu.append(_("Keyboard Shortcuts"), "app.shortcuts")
+        application_menu.append(_("User Manual"), "app.help")
         application_menu.append(_("Quit"), "app.quit")
 
         menu = Gio.Menu()
@@ -1640,6 +1642,7 @@ class ScanOCRApplication(Adw.Application):
         )
         self._dependency_window: Adw.ApplicationWindow | None = None
         self._main_window: ScanOCRWindow | None = None
+        self.interface_language = "en"
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -1650,6 +1653,7 @@ class ScanOCRApplication(Adw.Application):
             available_interface_languages(),
         )
         set_interface_language(language)
+        self.interface_language = language
         self.capabilities = check_runtime_dependencies()
         connection = self.get_dbus_connection()
         if connection is None:
@@ -1670,6 +1674,7 @@ class ScanOCRApplication(Adw.Application):
         self.set_accels_for_action("win.previous-page", ["<Control>Page_Up"])
         self.set_accels_for_action("app.quit", ["<Control>q"])
         self.set_accels_for_action("app.shortcuts", ["<Control>question"])
+        self.set_accels_for_action("app.help", ["F1"])
 
         preferences = Gio.SimpleAction.new("preferences", None)
         preferences.connect("activate", self._on_preferences)
@@ -1678,6 +1683,10 @@ class ScanOCRApplication(Adw.Application):
         shortcuts = Gio.SimpleAction.new("shortcuts", None)
         shortcuts.connect("activate", self._on_shortcuts)
         self.add_action(shortcuts)
+
+        help_action = Gio.SimpleAction.new("help", None)
+        help_action.connect("activate", self._on_help)
+        self.add_action(help_action)
 
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", self._on_quit)
@@ -1693,6 +1702,37 @@ class ScanOCRApplication(Adw.Application):
         dialog = PreferencesDialog(self.settings, self.capabilities, self.executor)
         dialog.present(self.get_active_window())
 
+    def _on_help(
+        self,
+        _action: Gio.SimpleAction,
+        _parameter: GLib.Variant | None,
+    ) -> None:
+        """Open the user guide for the interface language in the default browser."""
+
+        window = self.get_active_window()
+        guide = user_guide_path(self.interface_language)
+        if guide is None:
+            self._show_help_error(_("The user manual is not installed."), window)
+            return
+
+        def launched(launcher: Gtk.UriLauncher, result: Gio.AsyncResult) -> None:
+            try:
+                launcher.launch_finish(result)
+            except GLib.Error as error:
+                if not error.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
+                    self._show_help_error(error.message, window)
+
+        Gtk.UriLauncher.new(guide.as_uri()).launch(window, None, launched)
+
+    def _show_help_error(self, detail: str, window: Gtk.Window | None) -> None:
+        dialog = Adw.AlertDialog()
+        dialog.set_heading(_("User Manual Could Not Be Opened"))
+        dialog.set_body(detail)
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present(window)
+
     def _on_shortcuts(
         self,
         _action: Gio.SimpleAction,
@@ -1704,6 +1744,7 @@ class ScanOCRApplication(Adw.Application):
             _(
                 "Scan: Alt+S\n"
                 "Open the main menu: F10\n"
+                "Open the user manual: F1\n"
                 "Switch between pages and text: F6\n"
                 "Open selected page: Enter\n"
                 "Move page: Alt+Up / Alt+Down\n"

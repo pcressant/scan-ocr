@@ -83,6 +83,9 @@ la zone de texte est indisponible.
   aussi atteindre le bouton Menu principal avec Tab et appuyer sur **Entrée** ou
   **Espace**.
 - **Ctrl+?** affiche la liste des raccourcis clavier.
+- **F1**, ou **Manuel de l'utilisateur** dans le Menu principal, ouvre ce guide
+  dans votre navigateur web, en français quand l'interface est en français et en
+  anglais sinon.
 
 ### Ce qu'est la « page sélectionnée »
 
@@ -288,6 +291,7 @@ ScanOCR se ferme immédiatement.
 - **Alt+S** : numériser une page
 - **Échap** : annuler une numérisation en cours
 - **F10** : ouvrir le Menu principal
+- **F1** : ouvrir le manuel de l'utilisateur
 - **Ctrl+?** : afficher les raccourcis clavier
 - **Ctrl+Q** : quitter
 

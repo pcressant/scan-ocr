@@ -5,6 +5,10 @@ through SANE, detects its orientation, preprocesses it, and recognizes its text.
 It deliberately does not implement ADF, duplex, or PDF import yet.
 
 User guides: [English](docs/user-guide.en.md) and [français](docs/user-guide.fr.md).
+The Nix package converts them to HTML with pandoc; **User Manual** (F1) opens the
+guide matching the interface language in the default browser. Packaging exposes
+the HTML directory through `SCANOCR_DOC_DIR`; a source checkout falls back to the
+Markdown guides.
 
 The corrected text of all pages can be exported to one UTF-8 text file, with a
 form feed between pages. The selected page image can be saved as PNG, all page

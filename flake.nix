@@ -62,6 +62,24 @@
                   msgfmt --check --output-file "$destination/scanocr.mo" "$poFile"
                 done
               '';
+          userGuides =
+            pkgs.runCommand "scanocr-user-guides"
+              {
+                nativeBuildInputs = [ pkgs.pandoc ];
+              }
+              ''
+                destination="$out/share/doc/scanocr"
+                mkdir -p "$destination"
+                build_guide() {
+                  pandoc --standalone --from gfm --to html5 \
+                    --metadata lang="$1" --metadata pagetitle="$2" \
+                    "${./docs}/user-guide.$1.md" \
+                    | sed 's/user-guide\.\(en\|fr\)\.md/user-guide.\1.html/g' \
+                    > "$destination/user-guide.$1.html"
+                }
+                build_guide en "ScanOCR User Guide"
+                build_guide fr "Guide d'utilisation de ScanOCR"
+              '';
           schemas =
             pkgs.runCommand "scanocr-gsettings-schemas"
               {
@@ -109,6 +127,7 @@
                 --prefix PYTHONPATH : "$out/lib" \
                 --prefix PATH : "${pkgs.lib.makeBinPath runtimeTools}" \
                 --set SCANOCR_LOCALE_DIR "${translations}/share/locale" \
+                --set SCANOCR_DOC_DIR "${userGuides}/share/doc/scanocr" \
                 --set GSETTINGS_SCHEMA_DIR "${schemas}/share/glib-2.0/schemas"
               runHook postInstall
             '';
@@ -123,6 +142,7 @@
             schemas
             tesseract
             translations
+            userGuides
             ;
         };
     in
@@ -179,6 +199,7 @@
             ];
             shellHook = ''
               export SCANOCR_LOCALE_DIR="${local.translations}/share/locale"
+              export SCANOCR_DOC_DIR="${local.userGuides}/share/doc/scanocr"
               export GSETTINGS_SCHEMA_DIR="${local.schemas}/share/glib-2.0/schemas"
             '';
           };

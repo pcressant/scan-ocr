@@ -80,6 +80,8 @@ area is unavailable.
 - **F10** opens the Main Menu from anywhere in the window. You can also reach the
   Main Menu button with Tab and press **Enter** or **Space**.
 - **Ctrl+?** opens the list of keyboard shortcuts.
+- **F1**, or **User Manual** in the Main Menu, opens this guide in your web
+  browser, in French when the interface is French and in English otherwise.
 
 ### What the "selected page" is
 
@@ -269,6 +271,7 @@ When ScanOCR closes, the scanned images and temporary copies are deleted.
 - **Alt+S**: scan a page
 - **Escape**: cancel a running scan
 - **F10**: open the Main Menu
+- **F1**: open the user manual
 - **Ctrl+?**: show keyboard shortcuts
 - **Ctrl+Q**: quit
 
