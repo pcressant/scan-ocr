@@ -161,6 +161,8 @@
               runHook preInstall
               mkdir -p "$out/bin" "$out/lib"
               cp -r scanocr "$out/lib/scanocr"
+              # The test phase leaves byte-code caches beside the sources.
+              find "$out/lib/scanocr" -type d -name __pycache__ -prune -exec rm -rf -- {} +
               install -Dm644 scanocr/data/org.scanocr.ScanOCR.desktop \
                 "$out/share/applications/org.scanocr.ScanOCR.desktop"
               makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
