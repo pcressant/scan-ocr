@@ -156,6 +156,27 @@ def to_display_samples(image: PnmImage) -> tuple[int, bytes]:
     return channels, image.pixels
 
 
+def whitened(image: PnmImage, white_point: float) -> PnmImage:
+    """Return a copy whose paper background is pure white.
+
+    Samples at or above ``white_point`` of the maximum become white and the rest
+    are stretched over the full range, so page text stays dark while the paper
+    tint disappears. A bilevel image already has a pure background and is
+    returned unchanged, which also keeps its one-byte-per-pixel PBM polarity out
+    of the display polarity used here. Deeper samples come back at eight bits,
+    as the PNG encoder already does for an unusual maximum.
+    """
+
+    if white_point >= 1.0 or image.magic == b"P4":
+        return image
+    channels, samples = to_display_samples(image)
+    threshold = max(1, round(255 * white_point))
+    table = bytes(min(255, value * 255 // threshold) for value in range(256))
+    return PnmImage(
+        image.magic, image.width, image.height, 255, channels, samples.translate(table)
+    )
+
+
 def encode_png(image: PnmImage) -> bytes:
     """Encode a PNM image as PNG, keeping 16-bit samples when present."""
 

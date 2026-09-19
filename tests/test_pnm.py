@@ -13,6 +13,7 @@ from scanocr.pnm import (
     rotate_image,
     rotate_pnm,
     to_display_samples,
+    whitened,
     write_pnm,
 )
 
@@ -155,6 +156,68 @@ class DisplaySampleTests(unittest.TestCase):
         # The IHDR payload starts after the signature, the length, and the chunk type.
         width, height, depth, color_type = struct.unpack(">IIBB", encode_png(image)[16:26])
         self.assertEqual((width, height, depth, color_type), (3, 1, 8, 0))
+
+
+class WhiteningTests(unittest.TestCase):
+    GRAY = PnmImage(b"P5", 4, 1, 255, 1, bytes((0, 100, 209, 232)))
+
+    def test_a_full_white_point_returns_the_very_same_image(self):
+        images = (
+            self.GRAY,
+            PnmImage(b"P6", 2, 1, 255, 3, bytes(range(6))),
+            PnmImage(b"P5", 2, 1, 65535, 2, bytes((0x12, 0x34, 0xAB, 0xCD))),
+        )
+        for image in images:
+            with self.subTest(magic=image.magic, max_value=image.max_value):
+                self.assertIs(whitened(image, 1.0), image)
+                self.assertIs(whitened(image, 1.5), image)
+
+    def test_a_bilevel_image_is_never_touched(self):
+        # Its samples carry PBM polarity, which the display table would invert.
+        bilevel = PnmImage(b"P4", 4, 1, None, 1, bytes((1, 0, 0, 1)))
+        self.assertIs(whitened(bilevel, 0.82), bilevel)
+
+    def test_the_paper_saturates_while_the_text_stays_dark(self):
+        result = whitened(self.GRAY, 0.82)
+        self.assertEqual(result.pixels, bytes((0, 122, 255, 255)))
+        self.assertEqual(result.magic, b"P5")
+        self.assertEqual((result.width, result.height), (4, 1))
+        self.assertEqual((result.max_value, result.pixel_size), (255, 1))
+
+    def test_the_transform_is_monotonic_and_anchored_at_black(self):
+        for white_point in (0.9, 0.82, 0.5):
+            with self.subTest(white_point=white_point):
+                ramp = PnmImage(b"P5", 256, 1, 255, 1, bytes(range(256)))
+                samples = whitened(ramp, white_point).pixels
+                threshold = round(255 * white_point)
+                self.assertEqual(samples[0], 0)
+                self.assertEqual(samples[threshold], 255)
+                self.assertEqual(samples[255], 255)
+                self.assertTrue(all(b >= a for a, b in zip(samples, samples[1:])))
+
+    def test_every_colour_channel_is_stretched(self):
+        colour = PnmImage(b"P6", 2, 1, 255, 3, bytes((0, 209, 232, 255, 100, 50)))
+        result = whitened(colour, 0.82)
+        self.assertEqual(result.magic, b"P6")
+        self.assertEqual(result.pixel_size, 3)
+        self.assertEqual(result.pixels, bytes((0, 255, 255, 255, 122, 61)))
+
+    def test_deep_samples_come_back_at_eight_bits(self):
+        deep = PnmImage(b"P5", 2, 1, 65535, 2, bytes((0x20, 0x00, 0xF0, 0x00)))
+        result = whitened(deep, 0.82)
+        self.assertEqual((result.max_value, result.pixel_size), (255, 1))
+        self.assertEqual(result.pixels, bytes((0x27, 255)))
+
+    def test_an_unusual_maximum_is_normalized_first(self):
+        narrow = PnmImage(b"P5", 3, 1, 15, 1, bytes((0, 8, 15)))
+        result = whitened(narrow, 0.82)
+        self.assertEqual(result.max_value, 255)
+        self.assertEqual(result.pixels, bytes((0, 165, 255)))
+
+    def test_the_result_stays_encodable_as_an_eight_bit_png(self):
+        header = encode_png(whitened(self.GRAY, 0.82))[16:26]
+        width, height, depth, color_type = struct.unpack(">IIBB", header)
+        self.assertEqual((width, height, depth, color_type), (4, 1, 8, 0))
 
 
 if __name__ == "__main__":
