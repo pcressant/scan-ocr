@@ -36,6 +36,8 @@
           };
           python = pkgs.python3.withPackages (pythonPackages: [
             pythonPackages.pygobject3
+            # printing.py binds cairo through gi.require_foreign.
+            pythonPackages.pycairo
           ]);
           tesseract = pkgs.tesseract5.override {
             enableLanguages = [
@@ -99,8 +101,11 @@
 
             nativeBuildInputs = [
               pkgs.glib
+              # Puts the typelibs of buildInputs on GI_TYPELIB_PATH for checkPhase.
+              pkgs.gobject-introspection
               pkgs.makeWrapper
               pkgs.wrapGAppsHook4
+              pkgs.xvfb-run
             ];
             buildInputs = [
               pkgs.at-spi2-core
@@ -110,12 +115,22 @@
 
             doCheck = true;
             checkPhase = ''
+              # The interface tests need writable session directories, and must
+              # never reach dconf or the accessibility bus, which the sandbox lacks.
+              export HOME="$TMPDIR/home"
+              export XDG_CACHE_HOME="$TMPDIR/cache"
+              export XDG_CONFIG_HOME="$TMPDIR/config"
+              export XDG_RUNTIME_DIR="$TMPDIR/runtime"
+              mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+              export GSETTINGS_BACKEND=memory
+              export NO_AT_BRIDGE=1
+
               testSchemaDir="$TMPDIR/scanocr-schemas"
               mkdir -p "$testSchemaDir"
               cp scanocr/data/org.scanocr.ScanOCR.gschema.xml "$testSchemaDir/"
               glib-compile-schemas --strict "$testSchemaDir"
               GSETTINGS_SCHEMA_DIR="$testSchemaDir" PYTHONPATH="$PWD" \
-                ${python}/bin/python3 -m unittest -v
+                xvfb-run -a ${python}/bin/python3 -m unittest -v
               glib-compile-schemas --strict --dry-run scanocr/data
             '';
 
@@ -194,10 +209,12 @@
               pkgs.gtk4
               pkgs.libadwaita
               pkgs.orca
+              pkgs.pandoc
               pkgs.sane-backends
               local.tesseract
               pkgs.unpaper
               pkgs.poppler-utils
+              pkgs.xvfb-run
             ];
             shellHook = ''
               export SCANOCR_LOCALE_DIR="${local.translations}/share/locale"

@@ -18,6 +18,8 @@ let
   };
   python = projectPkgs.python3.withPackages (pythonPackages: [
     pythonPackages.pygobject3
+    # printing.py binds cairo through gi.require_foreign.
+    pythonPackages.pycairo
   ]);
   tesseract = projectPkgs.tesseract5.override {
     enableLanguages = [
@@ -80,10 +82,12 @@ projectPkgs.mkShell {
     projectPkgs.gtk4
     projectPkgs.libadwaita
     projectPkgs.orca
+    projectPkgs.pandoc
     projectPkgs.sane-backends
     tesseract
     projectPkgs.unpaper
     projectPkgs.poppler-utils
+    projectPkgs.xvfb-run
   ];
   shellHook = ''
     export SCANOCR_LOCALE_DIR="${translations}/share/locale"
