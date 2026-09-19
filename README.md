@@ -11,7 +11,7 @@ User guides: [English](docs/user-guide.en.md) and [français](docs/user-guide.fr
 The Nix package converts them to HTML with pandoc; **User Manual** (F1) opens the
 guide matching the interface language in the default browser. Packaging exposes
 the HTML directory through `SCANOCR_DOC_DIR`; a source checkout falls back to the
-Markdown guides.
+Markdown guides, and an installed copy to `<prefix>/share/doc/scanocr`.
 
 The corrected text of all pages can be exported to one UTF-8 text file, with a
 form feed between pages. The selected page image can be saved as PNG, all page
@@ -171,8 +171,10 @@ Accerciser procedure, expected focus states, and all phase-one scenarios.
 
 ## Translation layout
 
-Application strings use the stable gettext domain `scanocr`. Source strings
-are English and a French catalog is included. `po/POTFILES.in` covers the
+Application strings use the stable gettext domain `scanocr`. Catalogs are
+looked up in `SCANOCR_LOCALE_DIR`, then in `locale/` beside the package, then in
+`<prefix>/share/locale`, so an installed copy finds them without any environment
+variable. Source strings are English and a French catalog is included. `po/POTFILES.in` covers the
 application; the package extension has its own extraction files under
 `orca-extension/scanocr/po/` because Orca loads extension catalogs from inside
 that package. Nix compiles the application catalog automatically.
