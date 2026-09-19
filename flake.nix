@@ -121,6 +121,7 @@
             src = ./.;
 
             nativeBuildInputs = [
+              pkgs.desktop-file-utils
               pkgs.glib
               # Puts the typelibs of buildInputs on GI_TYPELIB_PATH for checkPhase.
               pkgs.gobject-introspection
@@ -153,12 +154,15 @@
               GSETTINGS_SCHEMA_DIR="$testSchemaDir" PYTHONPATH="$PWD" \
                 xvfb-run -a ${python}/bin/python3 -m unittest -v
               glib-compile-schemas --strict --dry-run scanocr/data
+              desktop-file-validate scanocr/data/org.scanocr.ScanOCR.desktop
             '';
 
             installPhase = ''
               runHook preInstall
               mkdir -p "$out/bin" "$out/lib"
               cp -r scanocr "$out/lib/scanocr"
+              install -Dm644 scanocr/data/org.scanocr.ScanOCR.desktop \
+                "$out/share/applications/org.scanocr.ScanOCR.desktop"
               makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
                 --add-flags "-m scanocr" \
                 --prefix PYTHONPATH : "$out/lib" \
@@ -224,6 +228,7 @@
             packages = [
               devPython
               pkgs.accerciser
+              pkgs.desktop-file-utils
               pkgs.at-spi2-core
               pkgs.gettext
               pkgs.glib

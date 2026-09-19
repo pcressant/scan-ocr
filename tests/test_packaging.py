@@ -1,17 +1,22 @@
 """The packaging metadata must keep describing the application it installs."""
 
 import ast
+import configparser
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tomllib
 import unittest
 import xml.etree.ElementTree as ElementTree
 
 import scanocr
+from scanocr import APPLICATION_ID
 from scanocr.settings import AppSettings, SCHEMA_ID
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "scanocr" / "data" / "org.scanocr.ScanOCR.gschema.xml"
+DESKTOP = ROOT / "scanocr" / "data" / f"{APPLICATION_ID}.desktop"
 
 
 def pyproject() -> dict:
@@ -66,6 +71,7 @@ class ProjectMetadataTests(unittest.TestCase):
     def test_the_settings_schema_is_installed_with_the_package(self):
         patterns = self.setuptools["package-data"]["scanocr"]
         self.assertIn("data/*.gschema.xml", patterns)
+        self.assertIn("data/*.desktop", patterns)
 
     def test_python_and_pygobject_requirements_are_stated(self):
         self.assertTrue(self.project["requires-python"].startswith(">="))
@@ -95,6 +101,59 @@ class SchemaTests(unittest.TestCase):
             if isinstance(value, property)
         }
         self.assertEqual(properties - keys, set())
+
+
+class DesktopEntryTests(unittest.TestCase):
+    def setUp(self):
+        # Values legitimately contain ";", so inline comments stay disabled.
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.optionxform = str
+        parser.read(DESKTOP, encoding="utf-8")
+        self.entry = parser["Desktop Entry"]
+
+    def test_the_file_is_named_after_the_application_id(self):
+        # GNOME Shell matches the Wayland app id against this file name.
+        self.assertTrue(DESKTOP.is_file())
+        self.assertEqual(DESKTOP.stem, APPLICATION_ID)
+
+    def test_it_launches_the_installed_console_script_with_a_file(self):
+        self.assertEqual(self.entry["Type"], "Application")
+        self.assertEqual(self.entry["Exec"], "scanocr %f")
+        self.assertEqual(self.entry["Terminal"], "false")
+        self.assertEqual(self.entry["Name"], "ScanOCR")
+
+    def test_it_offers_itself_for_pdf_documents(self):
+        self.assertIn("application/pdf", self.entry["MimeType"].split(";"))
+
+    def test_list_values_are_terminated_by_a_semicolon(self):
+        for key in ("Categories", "MimeType", "Keywords", "Keywords[fr]"):
+            with self.subTest(key=key):
+                self.assertTrue(self.entry[key].endswith(";"))
+
+    def test_the_additional_category_is_paired_with_a_main_one(self):
+        categories = self.entry["Categories"].split(";")
+        self.assertIn("Scanning", categories)
+        self.assertIn("Graphics", categories)
+
+    def test_the_window_class_matches_the_program_name(self):
+        from scanocr import APPLICATION_NAME
+
+        self.assertEqual(self.entry["StartupWMClass"], APPLICATION_NAME)
+
+    def test_the_entry_is_translated_into_french(self):
+        for key in ("Comment", "GenericName", "Keywords"):
+            with self.subTest(key=key):
+                self.assertIn(f"{key}[fr]", self.entry)
+                self.assertNotEqual(self.entry[f"{key}[fr]"], self.entry[key])
+
+    def test_the_entry_passes_the_freedesktop_validator(self):
+        validator = shutil.which("desktop-file-validate")
+        if validator is None:
+            self.skipTest("desktop-file-validate is not installed")
+        result = subprocess.run(
+            [validator, str(DESKTOP)], capture_output=True, text=True, check=False
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

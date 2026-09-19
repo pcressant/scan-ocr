@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=ScanOCR
+GenericName=Scanning and OCR
+GenericName[fr]=Numérisation et reconnaissance de texte
+Comment=Scan documents and read their recognized text with a screen reader
+Comment[fr]=Numériser des documents et lire leur texte reconnu avec un lecteur d'écran
+Keywords=scan;scanner;OCR;text;recognition;accessibility;screen reader;Orca;PDF;
+Keywords[fr]=numériser;numérisation;scanner;OCR;texte;reconnaissance;accessibilité;lecteur d'écran;Orca;PDF;
+Exec=scanocr %f
+Icon=scanner
+Terminal=false
+Categories=Graphics;Scanning;GTK;
+MimeType=application/pdf;
+StartupNotify=true
+# main() sets the program name, so the X11 WM_CLASS is ScanOCR, not the app id.
+StartupWMClass=ScanOCR

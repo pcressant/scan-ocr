@@ -81,6 +81,7 @@ projectPkgs.mkShell {
     python
     projectPkgs.accerciser
     projectPkgs.at-spi2-core
+    projectPkgs.desktop-file-utils
     projectPkgs.gettext
     projectPkgs.glib
     projectPkgs.gobject-introspection
