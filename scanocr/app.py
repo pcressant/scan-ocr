@@ -33,7 +33,12 @@ from .pipeline import (
 from .pnm import to_display_samples
 from .printing import PagePrinter, PrinterDiscovery
 from .sane import ScannerCapabilities, ScannerDevice, discover_scanners, scanner_capabilities
-from .settings import AppSettings, effective_interface_language, effective_printer
+from .settings import (
+    AppSettings,
+    clamped_window_size,
+    effective_interface_language,
+    effective_printer,
+)
 from .text_layout import PageSpan, build_layout, page_index_at
 from .user_guide import user_guide_path
 
@@ -58,7 +63,11 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         super().__init__()
         self.set_application(application)
         self.set_title(APPLICATION_NAME)
-        self.set_default_size(1200, 620)
+        # The default size is also the size GTK restores after unmaximizing,
+        # so both parts of the remembered geometry are applied together here.
+        self.set_default_size(*clamped_window_size(settings.window_width, settings.window_height))
+        if settings.window_maximized:
+            self.maximize()
 
         self.document = Document()
         self.page_ready = page_ready
@@ -245,6 +254,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._progress_toast: Adw.Toast | None = None
         self._working_in_text = False
         self._work_shut_down = False
+        self._window_state_saved = False
         self.connect("notify::focus-widget", self._on_focus_widget_changed)
         self.connect("close-request", self._on_close_request)
         window_keys = Gtk.EventControllerKey()
@@ -745,8 +755,28 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._place_caret_at_page_start(spans[target].page_id)
 
     def _on_close_request(self, _window: Gtk.Window) -> bool:
+        self.save_window_state()
         self.shutdown_work()
         return False
+
+    def save_window_state(self) -> None:
+        """Record the geometry once, while the surface still reports it.
+
+        A maximized or fullscreen toplevel keeps the restored size in its
+        default size, but that state arrives asynchronously on Wayland, so the
+        size is only written when the window is neither.
+        """
+
+        if self._window_state_saved:
+            return
+        self._window_state_saved = True
+        maximized = self.is_maximized()
+        if not maximized and not self.is_fullscreen():
+            width, height = clamped_window_size(*self.get_default_size())
+            self.settings.window_width = width
+            self.settings.window_height = height
+        self.settings.window_maximized = maximized
+        self.settings.flush()
 
     def shutdown_work(self) -> None:
         """Stop a running scan and delete scanned originals and temporary copies."""
@@ -2002,6 +2032,8 @@ class ScanOCRApplication(Adw.Application):
 
     def do_shutdown(self) -> None:
         if self._main_window is not None:
+            # quit() destroys windows without a close request, so save here too.
+            self._main_window.save_window_state()
             self._main_window.shutdown_work()
         self.executor.shutdown(wait=False, cancel_futures=True)
         self.image_executor.shutdown(wait=False, cancel_futures=True)

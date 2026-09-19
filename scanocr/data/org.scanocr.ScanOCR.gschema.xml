@@ -36,5 +36,21 @@
       <summary>Preferred printer</summary>
       <description>An empty value uses the system default printer.</description>
     </key>
+    <key name="window-width" type="i">
+      <default>1200</default>
+      <range min="360" max="32767"/>
+      <summary>Main window width</summary>
+      <description>The width the main window is restored to when it is not maximized.</description>
+    </key>
+    <key name="window-height" type="i">
+      <default>620</default>
+      <range min="360" max="32767"/>
+      <summary>Main window height</summary>
+      <description>The height the main window is restored to when it is not maximized.</description>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Main window is maximized</summary>
+    </key>
   </schema>
 </schemalist>

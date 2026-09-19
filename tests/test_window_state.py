@@ -3,7 +3,7 @@
 import unittest
 
 # The harness settles the display; GTK must not be imported before it does.
-from tests.gtk_harness import GtkTestCase, capabilities, drain, require_gtk
+from tests.gtk_harness import GtkTestCase, capabilities, drain, require_gtk, wait_for
 
 from scanocr.i18n import set_interface_language
 
@@ -214,6 +214,73 @@ class PreviewTests(GtkTestCase):
         self.window._update_preview()
         self.assertIsNone(self.window.preview.get_paintable())
         self.assertIsNone(self.window.preview.get_alternative_text())
+
+
+class GeometryTests(GtkTestCase):
+    SETTINGS = {"window-width": 900, "window-height": 500}
+
+    def test_the_stored_size_is_applied_when_the_window_is_built(self):
+        self.assertEqual(tuple(self.window.get_default_size()), (900, 500))
+        self.assertFalse(self.window.is_maximized())
+
+    def test_the_current_size_is_written_and_made_durable(self):
+        self.window.set_default_size(1024, 700)
+        self.window.save_window_state()
+        self.assertEqual(self.backend.values["window-width"], 1024)
+        self.assertEqual(self.backend.values["window-height"], 700)
+        self.assertFalse(self.backend.values["window-maximized"])
+        self.assertEqual(self.backend.syncs, 1)
+
+    def test_closing_the_window_records_the_geometry(self):
+        self.present()
+        self.window.set_default_size(1024, 700)
+        self.window.close()
+        drain()
+        self.assertEqual(self.backend.values["window-width"], 1024)
+        self.assertEqual(self.backend.values["window-height"], 700)
+
+    def test_the_geometry_is_recorded_only_once(self):
+        self.window.save_window_state()
+        self.backend.values["window-width"] = 111
+        self.window.set_default_size(1024, 700)
+        self.window.save_window_state()
+        self.assertEqual(self.backend.values["window-width"], 111)
+
+    def test_a_maximized_window_keeps_its_restored_size(self):
+        self.window.is_maximized = lambda: True
+        self.window.set_default_size(1024, 700)
+        self.window.save_window_state()
+        self.assertEqual(self.backend.values["window-width"], 900)
+        self.assertEqual(self.backend.values["window-height"], 500)
+        self.assertTrue(self.backend.values["window-maximized"])
+
+    def test_a_fullscreen_window_never_records_its_size(self):
+        self.window.is_fullscreen = lambda: True
+        self.window.set_default_size(1920, 1080)
+        self.window.save_window_state()
+        self.assertEqual(self.backend.values["window-width"], 900)
+        self.assertFalse(self.backend.values["window-maximized"])
+
+
+class AbsurdGeometryTests(GtkTestCase):
+    SETTINGS = {"window-width": 4, "window-height": 0}
+
+    def test_an_unusable_stored_size_does_not_reach_the_window(self):
+        width, height = self.window.get_default_size()
+        self.assertEqual(width, 360)
+        self.assertEqual(height, 620)
+
+
+class MaximizedGeometryTests(GtkTestCase):
+    SETTINGS = {"window-maximized": True}
+
+    def test_a_maximized_window_reopens_maximized(self):
+        self.present()
+        if not wait_for(self.window.is_maximized, 3.0):
+            self.skipTest("the virtual display does not honour maximization")
+        self.window.close()
+        drain()
+        self.assertTrue(self.backend.values["window-maximized"])
 
 
 if __name__ == "__main__":

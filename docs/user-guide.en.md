@@ -315,6 +315,10 @@ without asking for confirmation.
 
 When ScanOCR closes, the scanned images and temporary copies are deleted.
 
+ScanOCR remembers its window size and whether the window was maximized. Closing
+ScanOCR while the window is maximized reopens it maximized; otherwise it reopens
+at the size it had.
+
 ## 11. Keyboard shortcuts
 
 ### General

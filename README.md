@@ -35,7 +35,8 @@ page heading. Removing a page while working in the text keeps focus in the text.
 A running scan is announced and can be cancelled with Escape or the Scan button,
 which becomes Cancel Scan while scanning. ScanOCR closes without asking for
 confirmation and does not save pages automatically; scanned originals and
-temporary copies are deleted when ScanOCR closes.
+temporary copies are deleted when ScanOCR closes. The window size and maximized
+state are remembered in GSettings and restored at the next launch.
 
 A context menu on the page image offers Rotation (0°, 90°, 180°, or 270°, with
 the current orientation checked), Open, Print, and Save. It opens with a

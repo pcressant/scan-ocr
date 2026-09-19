@@ -348,3 +348,22 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
    the PDF pages turned upright and their correction, that the recognized text of
    every page is correct, and that exported text does not contain the report.
    Repeat with Automatic Orientation off and with an upright PDF.
+
+## 18. Remembered window geometry
+
+These checks need a real session; the automated tests cover the settings and the
+window code, not the compositor.
+
+1. Start ScanOCR, resize the window, and quit with Ctrl+Q. Restart and confirm the
+   window reopens at the new size.
+2. Maximize the window and quit with the window-manager close button. Restart and
+   confirm the window reopens maximized.
+3. Maximize, then unmaximize, then quit. Restart and confirm the window reopens at
+   the size it had before it was maximized, not at the maximized size.
+4. Repeat steps 1 to 3 under both X11 and Wayland: the maximized state is reported
+   on different paths and only Wayland reports it asynchronously.
+5. Confirm with `gsettings list-recursively org.scanocr.ScanOCR | grep window`
+   that `window-width`, `window-height`, and `window-maximized` hold the expected
+   values immediately after ScanOCR quits.
+6. Check that restoring a maximized window does not disturb the validated new-page
+   sequence: scan a page and confirm Orca Say All still starts at its heading.

@@ -339,6 +339,10 @@ ScanOCR immédiatement, sans demander de confirmation.
 
 À la fermeture, les images numérisées et les copies temporaires sont supprimées.
 
+ScanOCR retient la taille de sa fenêtre et le fait qu'elle soit agrandie. Si vous
+fermez ScanOCR avec la fenêtre agrandie, elle sera agrandie au lancement suivant ;
+sinon elle retrouve la taille qu'elle avait.
+
 ## 11. Raccourcis clavier
 
 ### Général

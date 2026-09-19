@@ -8,6 +8,11 @@ from typing import Iterable, Protocol
 
 SCHEMA_ID = "org.scanocr.ScanOCR"
 
+# The schema range; a value outside it is refused silently by GSettings.
+MINIMUM_WINDOW_SIZE = 360
+MAXIMUM_WINDOW_SIZE = 32767
+DEFAULT_WINDOW_SIZE = (1200, 620)
+
 
 class SettingsBackend(Protocol):
     def get_string(self, key: str) -> str: ...
@@ -16,6 +21,7 @@ class SettingsBackend(Protocol):
     def set_int(self, key: str, value: int) -> bool: ...
     def get_boolean(self, key: str) -> bool: ...
     def set_boolean(self, key: str, value: bool) -> bool: ...
+    def sync(self) -> None: ...
 
 
 class AppSettings:
@@ -90,10 +96,53 @@ class AppSettings:
     def printer(self, value: str) -> None:
         self._settings.set_string("printer", value)
 
+    @property
+    def window_width(self) -> int:
+        return self._settings.get_int("window-width")
+
+    @window_width.setter
+    def window_width(self, value: int) -> None:
+        self._settings.set_int("window-width", value)
+
+    @property
+    def window_height(self) -> int:
+        return self._settings.get_int("window-height")
+
+    @window_height.setter
+    def window_height(self, value: int) -> None:
+        self._settings.set_int("window-height", value)
+
+    @property
+    def window_maximized(self) -> bool:
+        return self._settings.get_boolean("window-maximized")
+
+    @window_maximized.setter
+    def window_maximized(self, value: bool) -> None:
+        self._settings.set_boolean("window-maximized", value)
+
+    def flush(self) -> None:
+        """Make the last writes durable; GSettings otherwise defers them."""
+
+        sync = getattr(self._settings, "sync", None)
+        if sync is not None:
+            sync()
+
     def effective_ocr_language(self, available: Iterable[str]) -> str:
         available_set = set(available)
         configured = self.ocr_language
         return configured if configured in available_set else "eng"
+
+
+def clamped_window_size(width: int, height: int) -> tuple[int, int]:
+    """Keep a stored geometry inside the schema range, ignoring absurd values."""
+
+    def usable(value: int, default: int) -> int:
+        if value <= 0:
+            return default
+        return max(MINIMUM_WINDOW_SIZE, min(value, MAXIMUM_WINDOW_SIZE))
+
+    default_width, default_height = DEFAULT_WINDOW_SIZE
+    return usable(width, default_width), usable(height, default_height)
 
 
 def effective_printer(configured: str, available: Iterable[str]) -> tuple[str, bool]:

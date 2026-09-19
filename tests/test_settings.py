@@ -2,7 +2,11 @@ import unittest
 
 from scanocr.settings import (
     AppSettings,
+    DEFAULT_WINDOW_SIZE,
+    MAXIMUM_WINDOW_SIZE,
+    MINIMUM_WINDOW_SIZE,
     SCHEMA_ID,
+    clamped_window_size,
     effective_interface_language,
     effective_printer,
 )
@@ -23,11 +27,15 @@ class MemoryBackend:
         "preprocess": True,
         "auto-orientation": True,
         "printer": "",
+        "window-width": 1200,
+        "window-height": 620,
+        "window-maximized": False,
     }
 
     def __init__(self, values=None):
         self.values = dict(self.DEFAULTS)
         self.values.update(values or {})
+        self.syncs = 0
 
     def get_string(self, key): return self.values[key]
     def set_string(self, key, value): self.values[key] = value; return True
@@ -35,6 +43,7 @@ class MemoryBackend:
     def set_int(self, key, value): self.values[key] = value; return True
     def get_boolean(self, key): return self.values[key]
     def set_boolean(self, key, value): self.values[key] = value; return True
+    def sync(self): self.syncs += 1
 
 
 class SettingsTests(unittest.TestCase):
@@ -70,10 +79,16 @@ class SettingsTests(unittest.TestCase):
         first.scan_resolution = 600
         self.assertEqual(first.printer, "")
         first.printer = "Office_Printer"
+        first.window_width = 980
+        first.window_height = 540
+        first.window_maximized = True
+        first.flush()
         second = AppSettings(Gio.Settings.new_full(schema, backend, None))
         self.assertEqual(second.ocr_language, "fra")
         self.assertEqual(second.scan_resolution, 600)
         self.assertEqual(second.printer, "Office_Printer")
+        self.assertEqual((second.window_width, second.window_height), (980, 540))
+        self.assertTrue(second.window_maximized)
 
     def test_printer_preference_persists(self):
         backend = MemoryBackend()
@@ -106,6 +121,50 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(
             effective_interface_language("", ("en", "fr"), ("it_IT",)), "en"
         )
+
+
+class WindowGeometryTests(unittest.TestCase):
+    def test_defaults_reproduce_the_previous_fixed_size(self):
+        settings = AppSettings(MemoryBackend())
+        self.assertEqual(
+            (settings.window_width, settings.window_height), DEFAULT_WINDOW_SIZE
+        )
+        self.assertFalse(settings.window_maximized)
+
+    def test_geometry_persists_in_the_backend(self):
+        backend = MemoryBackend()
+        first = AppSettings(backend)
+        first.window_width = 900
+        first.window_height = 500
+        first.window_maximized = True
+        second = AppSettings(backend)
+        self.assertEqual((second.window_width, second.window_height), (900, 500))
+        self.assertTrue(second.window_maximized)
+
+    def test_flush_reaches_the_backend(self):
+        backend = MemoryBackend()
+        AppSettings(backend).flush()
+        self.assertEqual(backend.syncs, 1)
+
+    def test_flush_tolerates_a_backend_without_one(self):
+        class Bare(MemoryBackend):
+            sync = None
+
+        AppSettings(Bare()).flush()
+
+    def test_a_usable_size_is_kept(self):
+        self.assertEqual(clamped_window_size(900, 500), (900, 500))
+        self.assertEqual(
+            clamped_window_size(MINIMUM_WINDOW_SIZE, MAXIMUM_WINDOW_SIZE),
+            (MINIMUM_WINDOW_SIZE, MAXIMUM_WINDOW_SIZE),
+        )
+
+    def test_an_out_of_range_size_is_brought_back_inside_the_schema(self):
+        self.assertEqual(clamped_window_size(10, 99999), (MINIMUM_WINDOW_SIZE, MAXIMUM_WINDOW_SIZE))
+
+    def test_a_degenerate_size_falls_back_to_the_default(self):
+        self.assertEqual(clamped_window_size(0, -5), DEFAULT_WINDOW_SIZE)
+        self.assertEqual(clamped_window_size(0, 500), (DEFAULT_WINDOW_SIZE[0], 500))
 
 
 if __name__ == "__main__":
