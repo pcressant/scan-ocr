@@ -39,6 +39,16 @@
             # printing.py binds cairo through gi.require_foreign.
             pythonPackages.pycairo
           ]);
+          # The shell also needs the standard packaging tools, which have no
+          # place in the runtime closure of the application itself.
+          devPython = pkgs.python3.withPackages (pythonPackages: [
+            pythonPackages.pygobject3
+            pythonPackages.pycairo
+            pythonPackages.build
+            pythonPackages.installer
+            pythonPackages.setuptools
+            pythonPackages.wheel
+          ]);
           tesseract = pkgs.tesseract5.override {
             enableLanguages = [
               "eng"
@@ -96,7 +106,18 @@
               '';
           scanocr = pkgs.stdenvNoCC.mkDerivation {
             pname = "scanocr";
-            version = "0.2.0";
+            # Single source of truth, shared with pyproject.toml and the PKGBUILD.
+            version =
+              let
+                lines = pkgs.lib.splitString "\n" (builtins.readFile ./scanocr/__init__.py);
+                matches = builtins.filter (match: match != null) (
+                  map (line: builtins.match ''__version__ = "([^"]+)"'' line) lines
+                );
+              in
+              if matches == [ ] then
+                throw "scanocr/__init__.py does not define __version__"
+              else
+                builtins.head (builtins.head matches);
             src = ./.;
 
             nativeBuildInputs = [
@@ -151,6 +172,7 @@
         in
         {
           inherit
+            devPython
             pkgs
             python
             runtimeTools
@@ -195,12 +217,12 @@
         system:
         let
           local = packagesFor system;
-          inherit (local) pkgs python;
+          inherit (local) pkgs devPython;
         in
         {
           default = pkgs.mkShell {
             packages = [
-              python
+              devPython
               pkgs.accerciser
               pkgs.at-spi2-core
               pkgs.gettext

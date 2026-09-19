@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scanocr"
+dynamic = ["version"]
+description = "Accessible GTK4 scanning and OCR application"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+dependencies = ["PyGObject>=3.46"]
+classifiers = [
+  "Environment :: X11 Applications :: GTK",
+  "Intended Audience :: End Users/Desktop",
+  "Topic :: Multimedia :: Graphics :: Capture :: Scanners",
+  "Topic :: Adaptive Technologies",
+]
+
+[project.scripts]
+scanocr = "scanocr.app:main"
+
+[tool.setuptools]
+# Listed explicitly so tests, po, docs, and the Orca extension stay out.
+packages = ["scanocr"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+scanocr = ["data/*.gschema.xml", "data/*.desktop"]
+
+[tool.setuptools.dynamic]
+version = { attr = "scanocr.__version__" }

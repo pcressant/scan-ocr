@@ -20,6 +20,11 @@ let
     pythonPackages.pygobject3
     # printing.py binds cairo through gi.require_foreign.
     pythonPackages.pycairo
+    # The standard packaging tools, used to build and install the wheel.
+    pythonPackages.build
+    pythonPackages.installer
+    pythonPackages.setuptools
+    pythonPackages.wheel
   ]);
   tesseract = projectPkgs.tesseract5.override {
     enableLanguages = [
