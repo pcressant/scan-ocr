@@ -130,10 +130,27 @@ Run the model tests independently of GTK:
 python3 -m unittest -v
 ```
 
-On Arch Linux, the eventual package must provide Python, PyGObject, GTK4,
-libadwaita, SANE (`scanimage`), Tesseract with English trained data, `unpaper`,
-GLib/GSettings, and gettext catalogs. Package names belong in the PKGBUILD;
-application code checks capabilities, never distribution package names.
+## Install on Arch Linux
+
+`packaging/arch/PKGBUILD` builds the `scanocr-git` package from the repository:
+
+```sh
+cd packaging/arch
+makepkg -si
+```
+
+It builds a wheel from `pyproject.toml`, compiles the gettext catalogs, renders
+the user guides to HTML, and installs the GSettings schema, the desktop entry,
+and the optional Orca extension. Its `check()` runs the whole test suite under
+`xvfb-run`, so the interface tests run there too. Package names belong in the
+PKGBUILD; application code checks capabilities, never distribution package
+names.
+
+Build a wheel without Arch, for any other installation route:
+
+```sh
+python3 -m build --wheel
+```
 
 ## Orca extension
 
@@ -144,6 +161,10 @@ approve it for the current user with:
 ./scripts/install-orca-extension.sh
 orca --replace
 ```
+
+The script looks for the extension beside itself, then under the `share`
+directory of the same prefix, so the copy installed by a package works as
+`scanocr-install-orca-extension`.
 
 The script replaces the existing ScanOCR extension copy, removes Python cache
 files, and runs Orca's approval command. The equivalent manual commands are:

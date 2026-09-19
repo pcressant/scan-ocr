@@ -367,3 +367,25 @@ window code, not the compositor.
    values immediately after ScanOCR quits.
 6. Check that restoring a maximized window does not disturb the validated new-page
    sequence: scan a page and confirm Orca Say All still starts at its heading.
+
+## 19. Installed package
+
+These checks need a real Arch Linux installation; the automated tests only
+validate the metadata.
+
+1. Run `makepkg -si` in `packaging/arch`. Confirm the build runs the test suite
+   under `xvfb-run` and that it passes.
+2. Run `scanocr` from a terminal and from the GNOME application grid. Confirm the
+   launcher shows a name, a description, and a rendered icon.
+3. Open Preferences. Confirm **Français** is offered as an interface language,
+   select it, restart ScanOCR, and confirm the interface is in French.
+4. Press F1 and confirm `/usr/share/doc/scanocr/user-guide.fr.html` opens in the
+   browser while the interface is French, and the English guide otherwise.
+5. Right-click a PDF in Files; confirm ScanOCR appears under *Open With* and that
+   choosing it imports the PDF.
+6. Under X11, confirm the running window matches the launcher icon instead of
+   adding a second unmatched icon to the dash.
+7. Run `scanocr-install-orca-extension`, then `orca --replace`, and confirm Say
+   All still starts on a newly scanned page.
+8. Remove the package and confirm `glib-compile-schemas` leaves no stale schema:
+   `gsettings list-schemas | grep scanocr` prints nothing.

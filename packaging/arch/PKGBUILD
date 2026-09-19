@@ -1,0 +1,123 @@
+# Maintainer: Patrick Cressant <patrick.cressant@gmail.com>
+
+pkgname=scanocr-git
+_pkgname=scanocr
+pkgver=0.0.0
+pkgrel=1
+pkgdesc="Accessible GTK4 scanning and OCR application read with a screen reader"
+arch=('any')
+url='https://github.com/pcressant/scan-ocr'
+license=('GPL-3.0-or-later')
+depends=(
+  'python'
+  'python-gobject'
+  'gtk4'
+  'libadwaita'
+  'glib2'
+  'sane'
+  'tesseract'
+  'tesseract-data-eng'
+  # Automatic orientation is on by default and runs "tesseract -l osd".
+  'tesseract-data-osd'
+  'unpaper'
+)
+makedepends=(
+  'git'
+  'python-build'
+  'python-installer'
+  'python-setuptools'
+  'python-wheel'
+  'gettext'
+  'pandoc-cli'
+  'desktop-file-utils'
+)
+checkdepends=('xorg-server-xvfb')
+optdepends=(
+  'poppler: import image PDF documents'
+  'cups: printing pages and documents'
+  'orca: screen reader integration and Say All'
+  'tesseract-data-fra: French text recognition'
+)
+provides=("$_pkgname=$pkgver")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+https://github.com/pcressant/scan-ocr.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/$_pkgname"
+  # Released tags win once they exist; until then derive the version from the
+  # single source of truth so that it never goes backwards.
+  if git describe --tags --match 'v[0-9]*' >/dev/null 2>&1; then
+    git describe --tags --match 'v[0-9]*' | sed 's/^v//; s/-\([0-9]*\)-g/.r\1.g/'
+  else
+    printf '%s.r%s.g%s' \
+      "$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' scanocr/__init__.py)" \
+      "$(git rev-list --count HEAD)" \
+      "$(git rev-parse --short HEAD)"
+  fi
+}
+
+build() {
+  cd "$srcdir/$_pkgname"
+  python -m build --wheel --no-isolation
+
+  for language in en fr; do
+    pandoc --standalone --from gfm --to html5 \
+      --metadata lang="$language" --metadata pagetitle="ScanOCR" \
+      "docs/user-guide.$language.md" \
+      | sed 's/user-guide\.\(en\|fr\)\.md/user-guide.\1.html/g' \
+      > "user-guide.$language.html"
+  done
+
+  for catalog in po/*.po; do
+    msgfmt --check --output-file "${catalog%.po}.mo" "$catalog"
+  done
+}
+
+check() {
+  cd "$srcdir/$_pkgname"
+  local schemas="$srcdir/schemas"
+  install -d "$schemas" "$srcdir/home"
+  install -m644 scanocr/data/org.scanocr.ScanOCR.gschema.xml "$schemas/"
+  glib-compile-schemas --strict "$schemas"
+
+  # The interface tests need a display; none of them reaches a scanner, a
+  # printer, dconf, or the accessibility bus.
+  GSETTINGS_SCHEMA_DIR="$schemas" GSETTINGS_BACKEND=memory NO_AT_BRIDGE=1 \
+    HOME="$srcdir/home" PYTHONPATH="$PWD" \
+    xvfb-run -a python -m unittest -v
+
+  glib-compile-schemas --strict --dry-run scanocr/data
+  desktop-file-validate scanocr/data/org.scanocr.ScanOCR.desktop
+}
+
+package() {
+  cd "$srcdir/$_pkgname"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+
+  # The glib2 hook recompiles the schema directory on install and removal.
+  install -Dm644 scanocr/data/org.scanocr.ScanOCR.gschema.xml \
+    -t "$pkgdir/usr/share/glib-2.0/schemas"
+  install -Dm644 scanocr/data/org.scanocr.ScanOCR.desktop \
+    -t "$pkgdir/usr/share/applications"
+
+  for catalog in po/*.mo; do
+    install -Dm644 "$catalog" \
+      "$pkgdir/usr/share/locale/$(basename "$catalog" .mo)/LC_MESSAGES/scanocr.mo"
+  done
+
+  install -Dm644 user-guide.en.html user-guide.fr.html README.md \
+    -t "$pkgdir/usr/share/doc/$_pkgname"
+
+  # The optional Orca extension, with the helper that approves it per user.
+  install -Dm644 orca-extension/scanocr/__init__.py \
+    -t "$pkgdir/usr/share/$_pkgname/orca-extension/scanocr"
+  local catalog
+  for catalog in orca-extension/scanocr/locale/*/LC_MESSAGES/scanocr.mo; do
+    [[ -f "$catalog" ]] || continue
+    install -Dm644 "$catalog" \
+      "$pkgdir/usr/share/$_pkgname/orca-extension/scanocr/${catalog#orca-extension/scanocr/}"
+  done
+  install -Dm755 scripts/install-orca-extension.sh \
+    "$pkgdir/usr/bin/scanocr-install-orca-extension"
+}
