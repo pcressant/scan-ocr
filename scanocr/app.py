@@ -52,6 +52,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         capabilities: RuntimeCapabilities,
         executor: ThreadPoolExecutor,
         image_executor: ThreadPoolExecutor,
+        *,
+        pipeline: ScanPipeline | None = None,
     ) -> None:
         super().__init__()
         self.set_application(application)
@@ -67,7 +69,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._preview_key: tuple[str, str, int] | None = None
         self._printers: list[PagePrinter] = []
         self._printer_discoveries: list[PrinterDiscovery] = []
-        self.pipeline = ScanPipeline()
+        self.pipeline = pipeline if pipeline is not None else ScanPipeline()
         self._session_device = ""
         self._scan_in_progress = False
         self._updating_page_list = False
@@ -586,6 +588,11 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         )
         return GLib.SOURCE_REMOVE
 
+    def _editor_has_focus(self) -> bool:
+        """The single focus reading behind the emission rule, so tests can drive it."""
+
+        return self.text_view.has_focus()
+
     def _emit_page_ready_if_stable(self, page_id: str, attempts: int) -> bool:
         """Emit only after the focused GTK editor still reports the page start."""
 
@@ -596,7 +603,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         insert = text_buffer.get_insert()
         caret_offset = text_buffer.get_iter_at_mark(insert).get_offset()
         page_start = self._page_start_offset(page_id)
-        if self.text_view.has_focus() and caret_offset == page_start:
+        if self._editor_has_focus() and caret_offset == page_start:
             self.page_ready.emit(page_id, page_start)
             return GLib.SOURCE_REMOVE
 
@@ -1127,12 +1134,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             row.set_selectable(True)
             row.set_activatable(True)
             row.page_id = page.id
-            page_label = (
-                self._heading(index) if total > 1 else _("Page")
-            )
-            orientation_label = _("Orientation: {degrees} degrees").format(
-                degrees=page.orientation
-            )
+            page_label = _page_row_label(index, total)
+            orientation_label = _page_row_description(page.orientation)
             row.update_property(
                 [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
                 [page_label, orientation_label],
@@ -1475,6 +1478,16 @@ def _preview_samples(page: Page) -> tuple[int, int, int, bytes]:
     image = oriented_image(page)
     channels, samples = to_display_samples(image)
     return image.width, image.height, channels, samples
+
+
+def _page_row_label(position: int, total: int) -> str:
+    """Name a page list row, omitting the number when there is a single page."""
+
+    return _("Page {position}").format(position=position) if total > 1 else _("Page")
+
+
+def _page_row_description(orientation: int) -> str:
+    return _("Orientation: {degrees} degrees").format(degrees=orientation)
 
 
 def _language_name(code: str) -> str:
@@ -1923,7 +1936,6 @@ class ScanOCRApplication(Adw.Application):
         _parameter: GLib.Variant | None,
     ) -> None:
         if self._main_window is not None and self._main_window.get_visible():
-            # Closing asks for confirmation when pages would be lost.
             self._main_window.close()
         else:
             self.quit()
