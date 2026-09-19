@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ElementTree
 
 import scanocr
 from scanocr import APPLICATION_ID
-from scanocr.settings import AppSettings, SCHEMA_ID
+from scanocr.settings import WHITE_POINTS, AppSettings, SCHEMA_ID
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "scanocr" / "data" / "org.scanocr.ScanOCR.gschema.xml"
@@ -92,6 +92,18 @@ class SchemaTests(unittest.TestCase):
                 self.assertIsInstance(
                     getattr(AppSettings, key.replace("-", "_"), None), property
                 )
+
+    def test_the_whitening_levels_are_declared_in_the_schema(self):
+        # A typo in a choice would otherwise make the write fail silently.
+        schema = ElementTree.parse(SCHEMA).getroot().find("schema")
+        key = next(
+            item for item in schema.findall("key")
+            if item.get("name") == "background-whitening"
+        )
+        choices = [choice.get("value") for choice in key.find("choices")]
+        self.assertEqual(choices, ["off", "light", "strong"])
+        self.assertEqual(key.find("default").text, "'off'")
+        self.assertEqual(sorted(choices), sorted(WHITE_POINTS))
 
     def test_every_settings_property_is_backed_by_a_schema_key(self):
         keys = {key.replace("-", "_") for key in self.schema_keys()}

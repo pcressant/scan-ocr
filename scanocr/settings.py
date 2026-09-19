@@ -13,6 +13,11 @@ MINIMUM_WINDOW_SIZE = 360
 MAXIMUM_WINDOW_SIZE = 32767
 DEFAULT_WINDOW_SIZE = (1200, 620)
 
+# Sample value, as a fraction of white, at and above which paper becomes white.
+# A flatbed reads white office paper around 0.88 to 0.96, so a lighter point
+# than these would leave the background visibly grey.
+WHITE_POINTS = {"off": 1.0, "light": 0.90, "strong": 0.82}
+
 
 class SettingsBackend(Protocol):
     def get_string(self, key: str) -> str: ...
@@ -97,6 +102,14 @@ class AppSettings:
         self._settings.set_string("printer", value)
 
     @property
+    def background_whitening(self) -> str:
+        return self._settings.get_string("background-whitening")
+
+    @background_whitening.setter
+    def background_whitening(self, value: str) -> None:
+        self._settings.set_string("background-whitening", value)
+
+    @property
     def window_width(self) -> int:
         return self._settings.get_int("window-width")
 
@@ -131,6 +144,16 @@ class AppSettings:
         available_set = set(available)
         configured = self.ocr_language
         return configured if configured in available_set else "eng"
+
+
+def white_point(level: str) -> float:
+    """Return the white point of a whitening level; anything unknown is off.
+
+    A value written by another version must degrade to no whitening rather than
+    raise inside a worker thread.
+    """
+
+    return WHITE_POINTS.get(level, 1.0)
 
 
 def clamped_window_size(width: int, height: int) -> tuple[int, int]:

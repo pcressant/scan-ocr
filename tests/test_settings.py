@@ -3,12 +3,14 @@ import unittest
 from scanocr.settings import (
     AppSettings,
     DEFAULT_WINDOW_SIZE,
+    WHITE_POINTS,
     MAXIMUM_WINDOW_SIZE,
     MINIMUM_WINDOW_SIZE,
     SCHEMA_ID,
     clamped_window_size,
     effective_interface_language,
     effective_printer,
+    white_point,
 )
 
 try:
@@ -27,6 +29,7 @@ class MemoryBackend:
         "preprocess": True,
         "auto-orientation": True,
         "printer": "",
+        "background-whitening": "off",
         "window-width": 1200,
         "window-height": 620,
         "window-maximized": False,
@@ -82,6 +85,7 @@ class SettingsTests(unittest.TestCase):
         first.window_width = 980
         first.window_height = 540
         first.window_maximized = True
+        first.background_whitening = "strong"
         first.flush()
         second = AppSettings(Gio.Settings.new_full(schema, backend, None))
         self.assertEqual(second.ocr_language, "fra")
@@ -89,6 +93,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(second.printer, "Office_Printer")
         self.assertEqual((second.window_width, second.window_height), (980, 540))
         self.assertTrue(second.window_maximized)
+        self.assertEqual(second.background_whitening, "strong")
 
     def test_printer_preference_persists(self):
         backend = MemoryBackend()
@@ -165,6 +170,27 @@ class WindowGeometryTests(unittest.TestCase):
     def test_a_degenerate_size_falls_back_to_the_default(self):
         self.assertEqual(clamped_window_size(0, -5), DEFAULT_WINDOW_SIZE)
         self.assertEqual(clamped_window_size(0, 500), (DEFAULT_WINDOW_SIZE[0], 500))
+
+
+class BackgroundWhiteningTests(unittest.TestCase):
+    def test_whitening_is_off_by_default(self):
+        self.assertEqual(AppSettings(MemoryBackend()).background_whitening, "off")
+
+    def test_the_level_persists_in_the_backend(self):
+        backend = MemoryBackend()
+        AppSettings(backend).background_whitening = "strong"
+        self.assertEqual(AppSettings(backend).background_whitening, "strong")
+
+    def test_each_level_has_a_white_point(self):
+        self.assertEqual(white_point("off"), 1.0)
+        self.assertLess(white_point("light"), 1.0)
+        self.assertLess(white_point("strong"), white_point("light"))
+        self.assertEqual(set(WHITE_POINTS), {"off", "light", "strong"})
+
+    def test_an_unknown_level_means_no_whitening(self):
+        for level in ("", "auto", "STRONG", "0.5"):
+            with self.subTest(level=level):
+                self.assertEqual(white_point(level), 1.0)
 
 
 if __name__ == "__main__":

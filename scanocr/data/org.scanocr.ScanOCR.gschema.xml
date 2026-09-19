@@ -36,6 +36,19 @@
       <summary>Preferred printer</summary>
       <description>An empty value uses the system default printer.</description>
     </key>
+    <key name="background-whitening" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="light"/>
+        <choice value="strong"/>
+      </choices>
+      <default>'off'</default>
+      <summary>Page background whitening</summary>
+      <description>
+        How strongly the paper background is whitened when a page image is shown,
+        saved, exported, or printed. The acquired original is never modified.
+      </description>
+    </key>
     <key name="window-width" type="i">
       <default>1200</default>
       <range min="360" max="32767"/>
