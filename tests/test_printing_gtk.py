@@ -79,6 +79,23 @@ class CairoSurfaceTests(unittest.TestCase):
         _data, width, height, _stride = cairo_rgb24(self.page(upright, orientation=90))
         self.assertEqual((width, height), (2, 3))
 
+    def test_the_background_is_whitened_before_printing(self):
+        from scanocr.printing import _BGR_OFFSETS, cairo_rgb24
+
+        page = self.page(b"P5\n4 1\n255\n\x0a\x64\xe2\xe8")
+        original = Path(page.original_image_path).read_bytes()
+        data, _width, _height, _stride = cairo_rgb24(page, 0.82)
+        blue = _BGR_OFFSETS[0]
+        self.assertEqual(tuple(data[blue::4]), (12, 122, 255, 255))
+        # The acquired original must come back untouched.
+        self.assertEqual(Path(page.original_image_path).read_bytes(), original)
+
+    def test_the_default_surface_is_unchanged(self):
+        from scanocr.printing import cairo_rgb24
+
+        page = self.page(b"P5\n4 1\n255\n\x0a\x64\xe2\xe8")
+        self.assertEqual(cairo_rgb24(page)[0], cairo_rgb24(page, 1.0)[0])
+
     def test_a_page_without_an_image_is_rejected(self):
         from scanocr.export import ExportError
         from scanocr.printing import cairo_rgb24
@@ -182,6 +199,12 @@ class PagePrinterTests(unittest.TestCase):
         }
         arguments.update(overrides)
         return PagePrinter(**arguments)
+
+    def test_the_white_point_is_read_once_and_kept(self):
+        # draw-page runs on the main loop and submits to a worker, so the value
+        # must already be on the instance; it is never read per page.
+        self.assertEqual(self.printer(white_point=0.82)._white_point, 0.82)
+        self.assertEqual(self.printer()._white_point, 1.0)
 
     def test_the_operation_describes_the_whole_document(self):
         from gi.repository import Gtk

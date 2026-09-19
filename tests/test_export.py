@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 import re
 import struct
@@ -198,6 +199,89 @@ class PageImageTests(unittest.TestCase):
         width, height = re.search(rb"/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]", pdf).groups()
         self.assertAlmostEqual(float(width) / 72 * 25.4, 85.6, delta=0.1)
         self.assertAlmostEqual(float(height) / 72 * 25.4, 54.0, delta=0.1)
+
+
+class BackgroundWhiteningTests(unittest.TestCase):
+    """Whitening reaches every exported image and never touches the original."""
+
+    PAPER = 232
+    STRONG = 0.82
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.original = Path(self.directory.name) / "original.pgm"
+        # A dark stroke, a mid grey, and two shades of slightly grey paper.
+        self.original.write_bytes(b"P5\n4 1\n255\n" + bytes((10, 100, 226, self.PAPER)))
+
+    def page(self, orientation=0, path=None):
+        return Page(
+            "page",
+            None,
+            "",
+            original_image_path=str(path or self.original),
+            orientation=orientation,
+            resolution=300,
+        )
+
+    def digest(self, path=None) -> str:
+        return hashlib.sha256((path or self.original).read_bytes()).hexdigest()
+
+    def test_the_default_output_is_unchanged_byte_for_byte(self):
+        deep = Path(self.directory.name) / "deep.pgm"
+        deep.write_bytes(b"P5\n2 1\n65535\n\x12\x34\xab\xcd")
+        colour = Path(self.directory.name) / "colour.ppm"
+        colour.write_bytes(b"P6\n2 1\n255\n\x01\x02\x03\x04\x05\x06")
+        for source in (self.original, deep, colour):
+            with self.subTest(source=source.name):
+                page = self.page(path=source)
+                self.assertEqual(page_png(page), page_png(page, 1.0))
+                self.assertEqual(
+                    b"".join(pdf_chunks([page])), b"".join(pdf_chunks([page], 1.0))
+                )
+
+    def test_the_paper_is_whitened_in_an_exported_png(self):
+        _kinds, header, pixels = decode_png(page_png(self.page(), self.STRONG))
+        self.assertEqual(header, (4, 1, 8, 0))
+        self.assertEqual(pixels, bytes((12, 122, 255, 255)))
+
+    def test_whitening_composes_with_the_page_orientation(self):
+        _kinds, header, pixels = decode_png(
+            page_png(self.page(orientation=180), self.STRONG)
+        )
+        self.assertEqual(header[:2], (4, 1))
+        self.assertEqual(pixels, bytes((255, 255, 122, 12)))
+
+    def test_the_paper_is_whitened_in_an_exported_pdf(self):
+        pdf = b"".join(pdf_chunks([self.page()], self.STRONG))
+        # The image XObject is the only Flate stream; the content stream is raw.
+        image = re.search(rb"/FlateDecode /Length (\d+) >>\nstream\n", pdf)
+        data = pdf[image.end() : image.end() + int(image.group(1))]
+        self.assertEqual(zlib.decompress(data), bytes((12, 122, 255, 255)))
+        self.assertIn(b"/BitsPerComponent 8", pdf)
+
+    def test_a_deep_scan_is_exported_at_eight_bits_once_whitened(self):
+        deep = Path(self.directory.name) / "deep.pgm"
+        deep.write_bytes(b"P5\n2 1\n65535\n\x20\x00\xf0\x00")
+        page = self.page(path=deep)
+        # Sixteen bits are preserved while whitening is off, and only then.
+        self.assertEqual(decode_png(page_png(page))[1][2], 16)
+        self.assertIn(b"/BitsPerComponent 16", b"".join(pdf_chunks([page])))
+        self.assertEqual(decode_png(page_png(page, self.STRONG))[1][2], 8)
+        self.assertIn(b"/BitsPerComponent 8", b"".join(pdf_chunks([page], self.STRONG)))
+
+    def test_a_bilevel_scan_is_left_alone(self):
+        bilevel = Path(self.directory.name) / "bilevel.pbm"
+        bilevel.write_bytes(b"P4\n8 1\n\xa5")
+        page = self.page(path=bilevel)
+        self.assertEqual(page_png(page, self.STRONG), page_png(page))
+
+    def test_rendering_never_writes_to_the_acquired_original(self):
+        before = self.digest()
+        page_png(self.page(orientation=90), self.STRONG)
+        b"".join(pdf_chunks([self.page()], self.STRONG))
+        oriented_image(self.page(), self.STRONG)
+        self.assertEqual(self.digest(), before)
 
 
 if __name__ == "__main__":

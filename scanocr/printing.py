@@ -21,10 +21,10 @@ from .pnm import to_display_samples
 _BGR_OFFSETS = (0, 1, 2) if sys.byteorder == "little" else (3, 2, 1)
 
 
-def cairo_rgb24(page: Page) -> tuple[bytearray, int, int, int]:
-    """Return ``(data, width, height, stride)`` of the oriented page image."""
+def cairo_rgb24(page: Page, white_point: float = 1.0) -> tuple[bytearray, int, int, int]:
+    """Return ``(data, width, height, stride)`` of the rendered page image."""
 
-    image = oriented_image(page)
+    image = oriented_image(page, white_point)
     channels, samples = to_display_samples(image)
     stride = cairo.ImageSurface.format_stride_for_width(cairo.FORMAT_RGB24, image.width)
     if stride != image.width * 4:
@@ -103,6 +103,8 @@ class PagePrinter:
         on_error: Callable[[str], None],
         on_done: Callable[[PagePrinter], None],
         printer_name: str = "",
+        *,
+        white_point: float = 1.0,
     ) -> None:
         self._pages = tuple(pages)
         self._executor = executor
@@ -110,6 +112,8 @@ class PagePrinter:
         self._on_done = on_done
         self._failed = False
         self._finished = False
+        # Read once: draw-page runs on the main loop and submits to a worker.
+        self._white_point = white_point
         self.operation = Gtk.PrintOperation()
         self.operation.set_job_name(job_name)
         self.operation.set_n_pages(len(self._pages))
@@ -142,7 +146,7 @@ class PagePrinter:
     ) -> None:
         operation.set_defer_drawing()
         page = self._pages[page_number]
-        future = self._executor.submit(cairo_rgb24, page)
+        future = self._executor.submit(cairo_rgb24, page, self._white_point)
         future.add_done_callback(
             lambda completed: GLib.idle_add(
                 self._finish_page, operation, context, page, completed

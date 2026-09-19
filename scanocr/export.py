@@ -6,7 +6,7 @@ from typing import Iterable, Iterator
 import zlib
 
 from .model import Page
-from .pnm import PnmImage, encode_png, read_pnm, rotate_image, to_display_samples
+from .pnm import PnmImage, encode_png, read_pnm, rotate_image, to_display_samples, whitened
 
 DEFAULT_RESOLUTION = 300
 
@@ -35,8 +35,12 @@ def page_resolution(page: Page) -> int:
     return page.resolution if page.resolution and page.resolution > 0 else DEFAULT_RESOLUTION
 
 
-def oriented_image(page: Page) -> PnmImage:
-    """Read the untouched original and apply the page's current orientation."""
+def oriented_image(page: Page, white_point: float = 1.0) -> PnmImage:
+    """Render the untouched original with the page's orientation and background.
+
+    Whitening first halves a deep image, so the rotation has half the planes to
+    walk; the two transforms commute, so the result is the same either way.
+    """
 
     if not page.original_image_path:
         raise ExportError("The page has no scanned image")
@@ -44,14 +48,14 @@ def oriented_image(page: Page) -> PnmImage:
         image = read_pnm(page.original_image_path)
     except (OSError, ValueError) as error:
         raise ExportError(str(error)) from error
-    return rotate_image(image, page.orientation)
+    return rotate_image(whitened(image, white_point), page.orientation)
 
 
-def page_png(page: Page) -> bytes:
-    return encode_png(oriented_image(page))
+def page_png(page: Page, white_point: float = 1.0) -> bytes:
+    return encode_png(oriented_image(page, white_point))
 
 
-def pdf_chunks(pages: Iterable[Page]) -> Iterator[bytes]:
+def pdf_chunks(pages: Iterable[Page], white_point: float = 1.0) -> Iterator[bytes]:
     """Yield a PDF with one full-page image per page, at its scanned physical size."""
 
     pages = printable_pages(pages)
@@ -81,7 +85,7 @@ def pdf_chunks(pages: Iterable[Page]) -> Iterator[bytes]:
     yield obj(2, b"<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, len(pages)))
 
     for page, number in zip(pages, page_numbers):
-        image = oriented_image(page)
+        image = oriented_image(page, white_point)
         scale = 72 / page_resolution(page)
         width = _pdf_number(image.width * scale)
         height = _pdf_number(image.height * scale)
