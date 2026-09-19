@@ -3,6 +3,12 @@
 This module is a helper, not a test module: ``unittest`` discovery only
 collects ``test*.py``. It is imported by every interface test and is the single
 place that decides whether GTK can run at all.
+
+Importing ``gi.repository.Gtk`` binds GTK to whatever display exists at that
+moment, so this module chooses the display while it is imported. An interface
+test module must therefore import this harness, and nothing that pulls in GTK,
+at module level: anything from ``scanocr.app`` or ``scanocr.printing`` is
+imported inside ``setUpModule`` or inside the tests themselves.
 """
 
 from __future__ import annotations
@@ -101,6 +107,21 @@ def _prepare_environment() -> None:
     os.environ.setdefault("GDK_BACKEND", "x11")
 
 
+def _choose_display() -> None:
+    """Settle the display before anything imports GTK; never raise on import."""
+
+    _prepare_environment()
+    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return
+    try:
+        os.environ["DISPLAY"] = _start_virtual_display()
+    except unittest.SkipTest as error:
+        _state["skip"] = str(error)
+
+
+_choose_display()
+
+
 def require_gtk() -> None:
     """Raise ``SkipTest`` with a specific reason unless GTK is usable here."""
 
@@ -114,7 +135,6 @@ def require_gtk() -> None:
         _state["skip"] = reason
         raise unittest.SkipTest(reason)
 
-    _prepare_environment()
     try:
         import gi
     except ImportError:
@@ -125,16 +145,10 @@ def require_gtk() -> None:
     except ValueError as error:
         refuse(f"the GTK or libadwaita typelib is unavailable: {error}")
 
-    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-        try:
-            os.environ["DISPLAY"] = _start_virtual_display()
-        except unittest.SkipTest as error:
-            refuse(str(error))
-
     from gi.repository import Adw as _Adw, Gdk as _Gdk, Gio as _Gio
     from gi.repository import GLib as _GLib, Gtk as _Gtk
 
-    if not _Gtk.init_check():
+    if not _Gtk.init_check() or not _Gtk.is_initialized():
         refuse("GTK could not open the display")
     _Adw.init()
     Adw, Gdk, Gio, GLib, Gtk = _Adw, _Gdk, _Gio, _GLib, _Gtk
@@ -274,6 +288,20 @@ def capabilities(**overrides) -> RuntimeCapabilities:
     return RuntimeCapabilities(**values)
 
 
+def application():
+    """One registered application per process: GApplication never unregisters."""
+
+    existing = _state.get("application")
+    if existing is None:
+        existing = Adw.Application(
+            application_id="org.scanocr.ScanOCR.Tests",
+            flags=Gio.ApplicationFlags.NON_UNIQUE,
+        )
+        existing.register(None)
+        _state["application"] = existing
+    return existing
+
+
 class GtkTestCase(unittest.TestCase):
     """Base class for tests that need a real GTK window."""
 
@@ -295,11 +323,7 @@ class GtkTestCase(unittest.TestCase):
         self.executor = ImmediateExecutor()
         self.image_executor = ImmediateExecutor()
         self.pipeline = FakePipeline(Path(self._directory.name))
-        self.application = Adw.Application(
-            application_id="org.scanocr.ScanOCR.Tests",
-            flags=Gio.ApplicationFlags.NON_UNIQUE,
-        )
-        self.application.register(None)
+        self.application = application()
         self.addCleanup(self._destroy)
         self.window = ScanOCRWindow(
             self.application,
@@ -313,10 +337,16 @@ class GtkTestCase(unittest.TestCase):
 
     def _destroy(self) -> None:
         window = getattr(self, "window", None)
-        if window is not None:
-            window.shutdown_work()
-            window.destroy()
+        if window is None:
+            return
+        # Retiring the selection and the preview key makes every pending idle
+        # and timeout callback return through its own guard, so none of them
+        # can touch a widget that has already been destroyed.
+        window.document.selected_page_id = None
+        window._preview_key = None
         drain()
+        window.shutdown_work()
+        window.destroy()
 
     def present(self) -> None:
         """Map the window and skip when the display never makes it active."""
@@ -325,14 +355,15 @@ class GtkTestCase(unittest.TestCase):
         if not wait_for(self.window.is_active, 5.0):
             self.skipTest("the virtual display never activated the window")
 
-    def focus_editor(self) -> None:
-        """Give the editor real GTK focus, or skip: no window manager is running."""
+    def assume_editor_focus(self) -> None:
+        """Report the editor as focused, so the caret rule alone decides.
 
-        self.present()
-        self.window.text_view.set_sensitive(True)
-        self.window.text_view.grab_focus()
-        if not wait_for(self.window.text_view.has_focus, 5.0):
-            self.skipTest("the virtual display grants no keyboard focus")
+        No window manager runs behind the virtual display, so real keyboard
+        focus is not reliable. Only the focus reading is replaced; the caret
+        comparison in the emission rule still runs against the live buffer.
+        """
+
+        self.window._editor_has_focus = lambda: True
 
     def add_pages(self, count: int, texts=None) -> list[Page]:
         """Append recognized pages through the normal scan completion path."""
@@ -345,6 +376,23 @@ class GtkTestCase(unittest.TestCase):
             self.window._on_scan_finished(resolved(page), scan_options())
             drain()
         return pages
+
+    def scan_page(self, text: str | None = None) -> Page:
+        """Scan one page and wait until it has been announced, as a user would.
+
+        Announcing a page is abandoned as soon as another page is selected, so
+        pages appended back to back produce a single announcement.
+        """
+
+        position = len(self.window.document.pages) + 1
+        page = self.pipeline.page(text or f"Body of page {position}.\n")
+        self.window._on_scan_finished(resolved(page), scan_options())
+        announced = wait_for(
+            lambda: any(event[0] == page.id for event in self.page_ready.events), 3.0
+        )
+        if not announced:
+            self.fail(f"the new page {page.id} was never announced")
+        return page
 
 
 def resolved(value) -> Future:
@@ -376,6 +424,7 @@ __all__ = [
     "ImmediateExecutor",
     "PipelineError",
     "RecordingPageReady",
+    "application",
     "capabilities",
     "drain",
     "require_gtk",
