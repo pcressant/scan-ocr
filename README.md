@@ -16,11 +16,19 @@ Markdown guides, and an installed copy to `<prefix>/share/doc/scanocr`.
 The corrected text of all pages can be exported to one UTF-8 text file, with a
 form feed between pages. The selected page image can be saved as PNG, all page
 images can be exported to one PDF, and the selected page or the whole document
-can be printed. Images are always produced from the untouched original with the
-page's current `orientation`, so a manual rotation is visible in the preview
-beside the text and in every exported or printed image. PDF pages and printed
+can be printed. Images are always produced from the untouched original, with the
+page's current `orientation` and the configured background whitening, so a manual
+rotation is visible in the preview beside the text and in every exported or
+printed image; the original file itself is never modified. PDF pages and printed
 images keep their scanned physical size; printing only shrinks an image larger
 than the paper. Rotating a page does not run OCR again.
+
+A gray or colour scan keeps the paper tint the scanner captured. **Background
+Whitening** in Preferences raises that tint to white when a page is shown, saved,
+exported, or printed, which is what a photocopy usually wants. It is off by
+default and offers **Light** and **Strong**; it changes nothing on disk, so
+turning it off restores the previous output exactly, and OCR is unaffected
+because recognition works on its own copies.
 
 The text view shows all pages as one continuous, editable document. With
 several pages, each page starts with a non-editable `Page N` heading line that
@@ -82,7 +90,8 @@ by the normal Scan action.
 
 Preferences are persisted with GSettings. Scanner resolution and mode choices
 are derived from the selected device where SANE exposes them. OCR language,
-preprocessing, automatic orientation, and interface language are independent.
+preprocessing, automatic orientation, background whitening, and interface
+language are independent.
 The OCR language falls back only to mandatory `eng`; interface catalogs fall
 back to complete English source strings.
 

@@ -559,3 +559,37 @@ msgstr "Import de {name} : aucune page à redresser"
 #, python-brace-format
 msgid "Import of {name}: PDF pages turned upright: {pages}"
 msgstr "Import de {name} : pages du PDF redressées : {pages}"
+
+msgid "Images"
+msgstr "Images"
+
+msgid "Background Whitening"
+msgstr "Blanchiment du fond"
+
+msgid "Applies to the preview, saved images, PDF export, and printing"
+msgstr ""
+"S’applique à l’aperçu, aux images enregistrées, au PDF exporté et à "
+"l’impression"
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "Light"
+msgstr "Léger"
+
+msgid "Strong"
+msgstr "Fort"
+
+#, python-brace-format
+msgid ""
+"Image of page {position}, orientation {degrees} degrees, background whitened "
+"({level})"
+msgstr ""
+"Image de la page {position}, orientation {degrees} degrés, fond blanchi "
+"({level})"
+
+#, python-brace-format
+msgid ""
+"Image of the page, orientation {degrees} degrees, background whitened "
+"({level})"
+msgstr "Image de la page, orientation {degrees} degrés, fond blanchi ({level})"

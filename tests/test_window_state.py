@@ -283,5 +283,68 @@ class MaximizedGeometryTests(GtkTestCase):
         self.assertTrue(self.backend.values["window-maximized"])
 
 
+class BackgroundWhiteningTests(GtkTestCase):
+    def white_points(self) -> list[float]:
+        return [args[1] for _function, args in self.image_executor.calls]
+
+    def test_no_whitening_is_requested_by_default(self):
+        self.add_pages(1)
+        drain()
+        self.assertEqual(self.white_points(), [1.0])
+        self.assertEqual(
+            self.window.preview.get_alternative_text(),
+            "Image of the page, orientation 0 degrees",
+        )
+
+    def test_changing_only_the_preference_renders_the_preview_again(self):
+        self.add_pages(1)
+        drain()
+        before = len(self.image_executor.calls)
+
+        self.backend.values["background-whitening"] = "strong"
+        self.window.refresh_preview()
+        drain()
+        self.assertEqual(len(self.image_executor.calls), before + 1)
+        self.assertLess(self.white_points()[-1], 1.0)
+
+    def test_the_preview_is_not_rendered_again_when_nothing_changed(self):
+        self.backend.values["background-whitening"] = "light"
+        self.add_pages(1)
+        drain()
+        before = len(self.image_executor.calls)
+        self.window._update_preview()
+        self.assertEqual(len(self.image_executor.calls), before)
+
+
+class WhitenedPreviewTests(GtkTestCase):
+    SETTINGS = {"background-whitening": "strong"}
+
+    def test_the_description_names_the_active_level(self):
+        self.add_pages(1)
+        drain()
+        self.assertEqual(
+            self.window.preview.get_alternative_text(),
+            "Image of the page, orientation 0 degrees, background whitened (Strong)",
+        )
+
+    def test_a_numbered_page_description_names_it_too(self):
+        pages = self.add_pages(2)
+        self.window.document.pages[1].orientation = 90
+        self.window.document.select(pages[1].id)
+        self.window._update_preview()
+        drain()
+        self.assertEqual(
+            self.window.preview.get_alternative_text(),
+            "Image of page 2, orientation 90 degrees, background whitened (Strong)",
+        )
+
+    def test_the_white_point_reaches_the_renderer(self):
+        self.add_pages(1)
+        drain()
+        self.assertEqual(
+            [args[1] for _function, args in self.image_executor.calls], [0.82]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

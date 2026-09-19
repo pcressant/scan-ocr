@@ -38,9 +38,12 @@ from .settings import (
     clamped_window_size,
     effective_interface_language,
     effective_printer,
+    white_point,
 )
 from .text_layout import PageSpan, build_layout, page_index_at
 from .user_guide import user_guide_path
+
+WHITENING_LEVELS = ("off", "light", "strong")
 
 _NEW_PAGE_READY_ATTEMPTS = 40
 _NEW_PAGE_READY_RETRY_MS = 25
@@ -75,7 +78,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self.capabilities = capabilities
         self.executor = executor
         self.image_executor = image_executor
-        self._preview_key: tuple[str, str, int] | None = None
+        self._preview_key: tuple[str, str, int, float] | None = None
         self._printers: list[PagePrinter] = []
         self._printer_discoveries: list[PrinterDiscovery] = []
         self.pipeline = pipeline if pipeline is not None else ScanPipeline()
@@ -1211,27 +1214,55 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             self.preview.set_paintable(None)
             self.preview.set_alternative_text(None)
             return
-        if len(self.document.pages) > 1:
+        level = self.settings.background_whitening
+        point = white_point(level)
+        numbered = len(self.document.pages) > 1
+        if numbered and point < 1.0:
+            alternative_text = _(
+                "Image of page {position}, orientation {degrees} degrees, "
+                "background whitened ({level})"
+            ).format(
+                position=self.document.selected_index + 1,
+                degrees=page.orientation,
+                level=_whitening_name(level),
+            )
+        elif numbered:
             alternative_text = _(
                 "Image of page {position}, orientation {degrees} degrees"
             ).format(position=self.document.selected_index + 1, degrees=page.orientation)
+        elif point < 1.0:
+            alternative_text = _(
+                "Image of the page, orientation {degrees} degrees, "
+                "background whitened ({level})"
+            ).format(degrees=page.orientation, level=_whitening_name(level))
         else:
             alternative_text = _("Image of the page, orientation {degrees} degrees").format(
                 degrees=page.orientation
             )
         self.preview.set_alternative_text(alternative_text)
-        key = (page.id, page.original_image_path, page.orientation)
+        key = (page.id, page.original_image_path, page.orientation, point)
         if key == self._preview_key:
             return
         self._preview_key = key
-        future = self.image_executor.submit(_preview_samples, replace(page))
+        future = self.image_executor.submit(_preview_samples, replace(page), point)
         future.add_done_callback(
             lambda completed: GLib.idle_add(self._on_preview_ready, key, completed)
         )
 
+    def _white_point(self) -> float:
+        """Read the configured whitening on the main loop, never from a worker."""
+
+        return white_point(self.settings.background_whitening)
+
+    def refresh_preview(self) -> None:
+        """Render the preview again after a setting changed what it shows."""
+
+        self._preview_key = None
+        self._update_preview()
+
     def _on_preview_ready(
         self,
-        key: tuple[str, str, int],
+        key: tuple[str, str, int, float],
         future: Future[tuple[int, int, int, bytes]],
     ) -> bool:
         if key != self._preview_key:
@@ -1368,6 +1399,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         page = self._selected_image_page()
         if page is None:
             return
+        point = self._white_point()
         self._choose_destination(
             _("Save Page as PNG"),
             _("page-{position}.png").format(position=self.document.selected_index + 1),
@@ -1375,7 +1407,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             "image/png",
             lambda destination: self._write_file(
                 destination,
-                lambda: (page_png(page),),
+                lambda: (page_png(page, point),),
                 _("Image saved to {name}"),
                 _("Image Could Not Be Saved"),
             ),
@@ -1387,6 +1419,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         pages = tuple(replace(page) for page in printable_pages(self.document.pages))
         if not pages:
             return
+        point = self._white_point()
         self._choose_destination(
             _("Export Images as PDF"),
             _("document.pdf"),
@@ -1394,7 +1427,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
             "application/pdf",
             lambda destination: self._write_file(
                 destination,
-                lambda: pdf_chunks(pages),
+                lambda: pdf_chunks(pages, point),
                 _("PDF exported to {name}"),
                 _("PDF Export Failed"),
             ),
@@ -1421,9 +1454,10 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         if page is None:
             return
         destination = self.pipeline.work_directory / f"{page.id}-{page.orientation}.png"
+        point = self._white_point()
 
         def write() -> None:
-            destination.write_bytes(page_png(page))
+            destination.write_bytes(page_png(page, point))
 
         def written(future: Future[None]) -> bool:
             try:
@@ -1448,6 +1482,7 @@ class ScanOCRWindow(Adw.ApplicationWindow):
     def _print(self, pages: tuple[Page, ...], job_name: str) -> None:
         focus = self.get_focus()
         configured = self.settings.printer
+        point = self._white_point()
 
         def failed(detail: str) -> None:
             self._show_export_error(_("Printing Failed"), detail)
@@ -1459,7 +1494,13 @@ class ScanOCRWindow(Adw.ApplicationWindow):
 
         def start(printer_name: str) -> None:
             printer = PagePrinter(
-                pages, self.image_executor, job_name, failed, finished, printer_name
+                pages,
+                self.image_executor,
+                job_name,
+                failed,
+                finished,
+                printer_name,
+                white_point=point,
             )
             self._printers.append(printer)
             printer.run(self)
@@ -1504,8 +1545,8 @@ class ScanOCRWindow(Adw.ApplicationWindow):
         self._printer_discoveries.append(discovery)
 
 
-def _preview_samples(page: Page) -> tuple[int, int, int, bytes]:
-    image = oriented_image(page)
+def _preview_samples(page: Page, point: float = 1.0) -> tuple[int, int, int, bytes]:
+    image = oriented_image(page, point)
     channels, samples = to_display_samples(image)
     return image.width, image.height, channels, samples
 
@@ -1518,6 +1559,17 @@ def _page_row_label(position: int, total: int) -> str:
 
 def _page_row_description(orientation: int) -> str:
     return _("Orientation: {degrees} degrees").format(degrees=orientation)
+
+
+def _whitening_name(level: str) -> str:
+    """Name a background whitening level, as the preference and Orca read it."""
+
+    names = {
+        "off": _("Off"),
+        "light": _("Light"),
+        "strong": _("Strong"),
+    }
+    return names.get(level, level)
 
 
 def _language_name(code: str) -> str:
@@ -1544,11 +1596,13 @@ class PreferencesDialog(Adw.PreferencesDialog):
         settings: AppSettings,
         capabilities: RuntimeCapabilities,
         executor: ThreadPoolExecutor,
+        on_background_changed: Callable[[], None] | None = None,
     ) -> None:
         super().__init__()
         self.set_title(_("Preferences"))
         self.settings = settings
         self.executor = executor
+        self._on_background_changed = on_background_changed
         self._scanner_devices: tuple[ScannerDevice, ...] = ()
         self._scanner_values: tuple[str, ...] = ("",)
         self._updating_scanner = False
@@ -1612,6 +1666,26 @@ class PreferencesDialog(Adw.PreferencesDialog):
         )
         ocr_group.add(auto_orientation)
         page.add(ocr_group)
+
+        image_group = Adw.PreferencesGroup()
+        image_group.set_title(_("Images"))
+        self.background_row = Adw.ComboRow()
+        self.background_row.set_title(_("Background Whitening"))
+        self.background_row.set_subtitle(
+            _("Applies to the preview, saved images, PDF export, and printing")
+        )
+        self.background_row.set_model(
+            Gtk.StringList.new([_whitening_name(level) for level in WHITENING_LEVELS])
+        )
+        configured_background = settings.background_whitening
+        self.background_row.set_selected(
+            WHITENING_LEVELS.index(configured_background)
+            if configured_background in WHITENING_LEVELS
+            else 0
+        )
+        self.background_row.connect("notify::selected", self._on_background_selected)
+        image_group.add(self.background_row)
+        page.add(image_group)
 
         printing_group = Adw.PreferencesGroup()
         printing_group.set_title(_("Printing"))
@@ -1810,6 +1884,14 @@ class PreferencesDialog(Adw.PreferencesDialog):
         if selected != Gtk.INVALID_LIST_POSITION:
             self.settings.ocr_language = self._ocr_languages[selected]
 
+    def _on_background_selected(self, row: Adw.ComboRow, _property: object) -> None:
+        selected = row.get_selected()
+        if selected == Gtk.INVALID_LIST_POSITION or selected >= len(WHITENING_LEVELS):
+            return
+        self.settings.background_whitening = WHITENING_LEVELS[selected]
+        if self._on_background_changed is not None:
+            self._on_background_changed()
+
     def _on_interface_selected(self, row: Adw.ComboRow, _property: object) -> None:
         selected = row.get_selected()
         if selected != Gtk.INVALID_LIST_POSITION:
@@ -1890,7 +1972,13 @@ class ScanOCRApplication(Adw.Application):
     ) -> None:
         if self.settings is None or self.capabilities is None:
             return
-        dialog = PreferencesDialog(self.settings, self.capabilities, self.executor)
+        window = self._main_window
+        dialog = PreferencesDialog(
+            self.settings,
+            self.capabilities,
+            self.executor,
+            None if window is None else window.refresh_preview,
+        )
         dialog.present(self.get_active_window())
 
     def _on_help(

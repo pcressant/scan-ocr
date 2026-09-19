@@ -244,6 +244,64 @@ class ConfiguredPrinterTests(PreferencesTestCase):
         self.assertEqual(self.backend.values["printer"], "Office")
 
 
+class BackgroundWhiteningRowTests(PreferencesTestCase):
+    def test_the_three_levels_are_offered_and_off_is_preselected(self):
+        self.assertEqual(
+            model_strings(self.dialog.background_row), ["Off", "Light", "Strong"]
+        )
+        self.assertEqual(self.dialog.background_row.get_selected(), 0)
+
+    def test_the_row_states_what_it_applies_to(self):
+        self.assertEqual(
+            self.dialog.background_row.get_subtitle(),
+            "Applies to the preview, saved images, PDF export, and printing",
+        )
+
+    def test_choosing_a_level_stores_it(self):
+        self.dialog.background_row.set_selected(2)
+        self.assertEqual(self.settings.background_whitening, "strong")
+        self.dialog.background_row.set_selected(1)
+        self.assertEqual(self.settings.background_whitening, "light")
+
+
+class ConfiguredWhiteningTests(PreferencesTestCase):
+    SETTINGS = {"background-whitening": "light"}
+
+    def test_the_configured_level_is_preselected(self):
+        self.assertEqual(self.dialog.background_row.get_selected(), 1)
+
+
+class UnknownWhiteningTests(PreferencesTestCase):
+    SETTINGS = {"background-whitening": "extreme"}
+
+    def test_an_unknown_level_falls_back_to_the_off_row_without_writing(self):
+        self.assertEqual(self.dialog.background_row.get_selected(), 0)
+        self.assertEqual(self.backend.values["background-whitening"], "extreme")
+
+
+class WhiteningCallbackTests(PreferencesTestCase):
+    def setUp(self):
+        self.refreshes = []
+        super().setUp()
+
+    def test_the_caller_is_told_once_per_change(self):
+        from scanocr.app import PreferencesDialog
+
+        dialog = PreferencesDialog(
+            self.settings,
+            self.capabilities(),
+            ScriptedExecutor(DEVICES),
+            lambda: self.refreshes.append(True),
+        )
+        dialog._printer_discovery.stop()
+        self.addCleanup(dialog.force_close)
+        drain()
+        dialog.background_row.set_selected(2)
+        self.assertEqual(len(self.refreshes), 1)
+        dialog.background_row.set_selected(0)
+        self.assertEqual(len(self.refreshes), 2)
+
+
 class InterfaceLanguageTests(PreferencesTestCase):
     def test_the_list_starts_with_the_system_default_and_english(self):
         self.assertEqual(self.dialog._interface_languages[:2], ("", "en"))

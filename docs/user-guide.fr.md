@@ -281,8 +281,27 @@ Un court message confirme chaque export réussi.
 Les images imprimées gardent leur taille réelle et leur orientation. Une image n'est
 réduite que si elle est plus grande que la feuille.
 
-Les images sont toujours produites à partir de la numérisation d'origine, qui n'est
-jamais modifiée.
+Les images sont toujours produites à partir de la numérisation d'origine, avec la
+rotation de la page et le blanchiment du fond que vous avez choisi. L'original,
+lui, n'est jamais modifié.
+
+### Blanchiment du fond
+
+Une page numérisée en **Niveaux de gris** ou en **Couleur** conserve le léger gris
+du papier. Pour une photocopie, cela gaspille du toner et rend la page terne. Le
+**Blanchiment du fond**, dans les Paramètres, sous **Images**, ramène ce gris au
+blanc :
+
+- **Désactivé**, le réglage par défaut, garde la numérisation telle qu'elle sort
+  du scanner.
+- **Léger** blanchit un papier à peine grisé.
+- **Fort** blanchit un papier plus sombre. Un texte très pâle peut s'effacer :
+  essayez d'abord **Léger**, et ne passez à **Fort** que si le fond reste gris.
+
+Le réglage s'applique à l'aperçu, à une page enregistrée en PNG, à un PDF exporté
+et à l'impression. Il ne modifie jamais le fichier numérisé, vous pouvez donc
+revenir en arrière à tout moment, et il n'a aucun effet sur le texte reconnu :
+l'OCR travaille sur ses propres copies.
 
 ### Imprimante par défaut
 
@@ -315,6 +334,13 @@ immédiatement.
 - **Prétraitement** : nettoie l'image avant la reconnaissance. Laissez-le activé,
   sauf s'il dégrade un document particulier.
 - **Orientation automatique** : détecte les feuilles posées de travers ou à l'envers.
+
+### Images
+
+- **Blanchiment du fond** : Désactivé, Léger ou Fort. Ramène le gris du papier au
+  blanc dans l'aperçu, dans un PNG enregistré, dans un PDF exporté et à
+  l'impression. Le fichier numérisé n'est jamais modifié et le texte reconnu n'est
+  pas affecté.
 
 ### Impression
 

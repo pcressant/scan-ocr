@@ -263,7 +263,23 @@ successful export.
 Printed images keep their real size and orientation. An image is reduced only if it
 is larger than the paper.
 
-Images are always made from the original scan. The original is never modified.
+Images are always made from the original scan, with the page's current rotation
+and the background whitening you chose. The original is never modified.
+
+### Background whitening
+
+A page scanned in **Gray** or **Color** keeps the slight gray of the paper. For a
+photocopy this wastes toner and looks dull. **Background Whitening** in the
+Preferences, under **Images**, raises that gray to white:
+
+- **Off**, the default, keeps the scan exactly as it came from the scanner.
+- **Light** whitens a paper that is only slightly gray.
+- **Strong** whitens a darker paper. Very pale text may fade, so use **Light**
+  first and only move to **Strong** if the background is still gray.
+
+The setting applies to the preview, to a page saved as PNG, to an exported PDF,
+and to printing. It never changes the scanned file, so you can switch back at any
+time, and it never affects the recognized text: OCR works on its own copies.
 
 ### Default printer
 
@@ -292,6 +308,12 @@ Open **Preferences** from the Main Menu. Changes are saved immediately.
 - **Preprocessing**: cleans the image before recognition. Leave it on unless it harms
   a particular document.
 - **Automatic Orientation**: detects sideways or upside-down sheets.
+
+### Images
+
+- **Background Whitening**: Off, Light, or Strong. It raises the gray of the paper
+  to white in the preview, in a saved PNG, in an exported PDF, and when printing.
+  The scanned file is never changed and the recognized text is unaffected.
 
 ### Printing
 

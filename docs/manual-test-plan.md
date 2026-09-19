@@ -252,6 +252,16 @@ dialog must list every problem at once and expose Quit. Hiding only the CUPS
    the failure and any existing destination file must be preserved.
 9. Without any configured printer or CUPS, confirm that scanning, OCR, editing,
    text/PNG/PDF export, and the print-to-file destination remain usable.
+10. Scan the same page in Gray and in Color, then set **Background Whitening** to
+    Light and to Strong in Preferences. Whether a page looks whiter cannot be
+    asserted automatically. Confirm at each level that the preview updates as soon
+    as the choice is made, without closing Preferences; that a saved PNG, an
+    exported PDF, and a printed sheet show the same background; that the text
+    stays legible, in particular any faint or pencil writing at Strong; that the
+    recognized text is unchanged; and that returning to Off restores the previous
+    appearance exactly. Confirm with Orca that the combo row announces its
+    selection and that flat review on the image reads "background whitened" with
+    the level. Repeat once with a Black and White scan, which must be unaffected.
 
 ## 14. Image context menu and default printer
 
