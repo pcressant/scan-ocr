@@ -46,10 +46,10 @@ class VersionTests(unittest.TestCase):
         self.assertIsNotNone(match)
         self.assertEqual(match.group(1), scanocr.__version__)
 
-    def test_the_flake_reads_the_version_from_the_package(self):
-        flake = (ROOT / "flake.nix").read_text(encoding="utf-8")
-        self.assertIn("./scanocr/__init__.py", flake)
-        self.assertNotIn(f'version = "{scanocr.__version__}"', flake)
+    def test_the_nix_package_reads_the_version_from_the_package(self):
+        derivation = (ROOT / "package.nix").read_text(encoding="utf-8")
+        self.assertIn("./scanocr/__init__.py", derivation)
+        self.assertNotIn(f'version = "{scanocr.__version__}"', derivation)
 
 
 class ProjectMetadataTests(unittest.TestCase):

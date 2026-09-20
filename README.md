@@ -115,20 +115,23 @@ nix run .
 nix run .#scanocr
 ```
 
-The classic non-flake development environment is also available:
+The application derivation lives in `package.nix`, independently of the flake.
+It builds from plain nixpkgs, without flakes and without any overlay:
 
 ```sh
-nix-shell
-python3 -m scanocr
+nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }'
 ```
 
-These environments are local to the repository. They do not modify NixOS,
+The same file is what a NixOS or Home Manager configuration imports with
+`pkgs.callPackage ./package.nix { }`.
+
+This environment is local to the repository. It does not modify NixOS,
 Home Manager, or any system flake configuration.
 
-Both development shells import the existing Orca overlay from
-`/path/to/nixos/overlays` (resolved by Nix to its real path) and use the
-Orca `main` revision pinned in `flake.lock`. The overlay is read only; this
-project never edits the NixOS repository.
+The development shell imports the existing Orca overlay from
+`/path/to/nixos/overlays` (resolved by Nix to its real path) and uses the
+Orca `main` revision pinned in `flake.lock`. The overlay is read only, serves
+only the shell's Orca, and this project never edits the NixOS repository.
 
 The flake provides SANE, `unpaper`, and Tesseract data for `eng`, `fra`, and
 OSD. It also compiles and exposes the GSettings schema and gettext catalogs.
