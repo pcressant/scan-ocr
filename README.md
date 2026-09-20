@@ -128,10 +128,10 @@ The same file is what a NixOS or Home Manager configuration imports with
 This environment is local to the repository. It does not modify NixOS,
 Home Manager, or any system flake configuration.
 
-The development shell imports the existing Orca overlay from
-`/path/to/nixos/overlays` (resolved by Nix to its real path) and uses the
-Orca `main` revision pinned in `flake.lock`. The overlay is read only, serves
-only the shell's Orca, and this project never edits the NixOS repository.
+The development shell uses the project-local overlay in
+`nix/orca-overlay.nix` and the Orca `main` revision pinned in `flake.lock`.
+The overlay serves only the shell's Orca, so the flake remains self-contained
+and does not depend on a local NixOS configuration checkout.
 
 The flake provides SANE, `unpaper`, and Tesseract data for `eng`, `fra`, and
 OSD. It also compiles and exposes the GSettings schema and gettext catalogs.

@@ -33,24 +33,10 @@
         "url": "https://gitlab.gnome.org/GNOME/orca.git"
       }
     },
-    "orca-overlays": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1789322649,
-        "narHash": "sha256-8MK6nWB586u331cTJzVv5JsPI/R7h7w6dhUzPNNACbg=",
-        "path": "/path/to/nixos/overlays",
-        "type": "path"
-      },
-      "original": {
-        "path": "/path/to/nixos/overlays",
-        "type": "path"
-      }
-    },
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
-        "orca-main": "orca-main",
-        "orca-overlays": "orca-overlays"
+        "orca-main": "orca-main"
       }
     }
   },

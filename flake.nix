@@ -7,15 +7,10 @@
       url = "git+https://gitlab.gnome.org/GNOME/orca.git?ref=main";
       flake = false;
     };
-    orca-overlays = {
-      # /path/to/nixos is a symlink; path inputs require its real path.
-      url = "path:/path/to/nixos/overlays";
-      flake = false;
-    };
   };
 
   outputs =
-    inputs@{ nixpkgs, orca-overlays, ... }:
+    inputs@{ nixpkgs, ... }:
     let
       supportedSystems = [
         "x86_64-linux"
@@ -26,15 +21,14 @@
         system:
         let
           basePkgs = import nixpkgs { inherit system; };
-          orcaModule = import "${orca-overlays}/orca.nix" {
-            inherit inputs;
-            pkgs = basePkgs;
+          orcaOverlay = import ./nix/orca-overlay.nix {
+            inherit (inputs) orca-main;
           };
           # Only the development shell needs the Orca overlay; the application
           # itself is built from plain nixpkgs.
           pkgs = import nixpkgs {
             inherit system;
-            overlays = orcaModule.nixpkgs.overlays;
+            overlays = [ orcaOverlay ];
           };
           scanocr = basePkgs.callPackage ./package.nix { };
           # The shell also needs the standard packaging tools, which have no
