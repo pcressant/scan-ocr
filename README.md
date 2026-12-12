@@ -1,5 +1,42 @@
 # ScanOCR
 
+[![CI](https://github.com/pcressant/scan-ocr/actions/workflows/ci.yml/badge.svg)](https://github.com/pcressant/scan-ocr/actions/workflows/ci.yml)
+[![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+
+**Scan a page, then read it with your screen reader.** ScanOCR is a small
+GNOME application, designed first for blind and visually impaired people,
+that acquires a page from a flatbed scanner, turns it upright, recognizes its
+text, and places that text in an editable document. With the optional Orca
+extension, every new page is read aloud as soon as it is ready.
+
+![The ScanOCR window: a list of pages, the recognized text, and the page image](docs/screenshots/main-window.png)
+
+- Entirely usable with the keyboard, through standard GTK4/libadwaita widgets
+  exposed to assistive technologies; Orca is optional, never required.
+- Automatic page orientation, optional image cleanup, and OCR in every
+  language Tesseract has data for.
+- All pages in one continuous text with `Page N` headings, easy to review,
+  correct, and read in one go.
+- Import of image PDFs; export to text, PNG, and PDF; printing.
+- English and French interface and user guides.
+
+More screenshots: [page menu](docs/screenshots/page-menu.png),
+[preferences](docs/screenshots/preferences.png), and the French interface
+([window](docs/screenshots/main-window.fr.png),
+[preferences](docs/screenshots/preferences.fr.png)).
+
+## Quick start
+
+| Distribution | Command |
+| --- | --- |
+| Arch Linux | `cd packaging/arch && makepkg -si` ([details](#install-on-arch-linux)) |
+| Nix / NixOS | `nix run github:pcressant/scan-ocr` ([details](#run-in-the-local-nix-environment)) |
+
+Start **ScanOCR**, press **Alt+S** to scan, and the text appears in the editor
+with the caret at the start of the new page. **F1** opens the user guide.
+
+## How it works
+
 ScanOCR is a small accessible GNOME application which acquires one flatbed page
 through SANE, detects its orientation, preprocesses it, and recognizes its text.
 It deliberately does not implement ADF or duplex yet. Image PDFs can be imported
@@ -153,7 +190,7 @@ makepkg -si
 
 It builds a wheel from `pyproject.toml`, compiles the gettext catalogs, renders
 the user guides to HTML, and installs the GSettings schema, the desktop entry,
-and the optional Orca extension. Its `check()` runs the whole test suite under
+the icons, the AppStream metadata, and the optional Orca extension. Its `check()` runs the whole test suite under
 `xvfb-run`, so the interface tests run there too. Package names belong in the
 PKGBUILD; application code checks capabilities, never distribution package
 names.
@@ -165,6 +202,10 @@ python3 -m build --wheel
 ```
 
 ## Orca extension
+
+> **Upgrading from 0.2.0:** the application identifier changed to
+> `io.github.pcressant.ScanOCR`, and the extension with it. Install and approve
+> it again as below, then restart Orca; your ScanOCR preferences are kept.
 
 The optional package extension is in `orca-extension/scanocr/`. Install and
 approve it for the current user with:
@@ -217,3 +258,32 @@ locale, **English** to the source language, and lists only languages having an
 installed `locale/<language>/LC_MESSAGES/scanocr.mo` catalog. Missing catalogs
 fall back safely to English. This interface preference is independent from the
 OCR-language preference.
+
+## Screenshots
+
+The pictures in `docs/screenshots/` are generated, not taken by hand. From
+the development shell:
+
+```sh
+nix develop --command ./scripts/take-screenshots.sh
+```
+
+The script imports a generated two-page PDF through the real OCR pipeline on a
+virtual display and captures the window in English and French. It needs no
+scanner, printer, or Orca, and only a neutral stand-in scanner appears in the
+preferences.
+
+## Continuous integration and releases
+
+Every push and pull request runs, on GitHub Actions: Ruff, Python compilation,
+and validation of the gettext catalogs, GSettings schema, desktop entry, and
+AppStream metadata; `nix flake check`, whose package build runs the whole test
+suite under Xvfb, plus a build of `package.nix` without flakes; and a
+`makepkg` build of the Arch package in an `archlinux` container.
+
+To release, set `__version__` in `scanocr/__init__.py`, move the
+**Unreleased** notes of [CHANGELOG.md](CHANGELOG.md) under the new version,
+add a `<release>` to the AppStream metadata, commit, and push a matching
+`vX.Y.Z` tag. The release workflow then publishes the GitHub release with the
+source archive, the wheel, and those notes. An existing tag can be published
+from the **Release** workflow's *Run workflow* button.

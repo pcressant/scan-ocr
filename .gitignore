@@ -12,3 +12,5 @@ packaging/arch/src/
 packaging/arch/scanocr/
 packaging/arch/*.pkg.tar*
 packaging/arch/*.log
+build/
+*.egg-info/

@@ -88,7 +88,7 @@
   </screenshots>
 
   <releases>
-    <release version="0.2.0" date="2026-09-20">
+    <release version="0.2.0" date="2026-10-22">
       <description>
         <p>Continuous multi-page text, image PDF import, exports and printing, background whitening, and packaging for Nix and Arch Linux.</p>
       </description>
