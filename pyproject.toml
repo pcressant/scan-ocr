@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-dependencies = ["PyGObject>=3.46"]
+dependencies = ["PyGObject>=3.46", "pycairo"]
 classifiers = [
   "Environment :: X11 Applications :: GTK",
   "Intended Audience :: End Users/Desktop",

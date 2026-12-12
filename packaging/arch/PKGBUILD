@@ -11,6 +11,8 @@ license=('GPL-3.0-or-later')
 depends=(
   'python'
   'python-gobject'
+  # printing.py binds cairo through gi.require_foreign.
+  'python-cairo'
   'gtk4'
   'libadwaita'
   'glib2'

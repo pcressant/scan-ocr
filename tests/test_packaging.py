@@ -238,3 +238,16 @@ class MetainfoTests(unittest.TestCase):
             capture_output=True, text=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class CairoBindingTests(unittest.TestCase):
+    """Printing loads the Python cairo binding through gi.require_foreign."""
+
+    def test_every_package_declares_the_python_cairo_binding(self):
+        self.assertIn('gi.require_foreign("cairo")',
+                      (ROOT / "scanocr" / "printing.py").read_text(encoding="utf-8"))
+        self.assertIn("pycairo", " ".join(pyproject()["project"]["dependencies"]))
+        self.assertIn("'python-cairo'",
+                      (ROOT / "packaging" / "arch" / "PKGBUILD").read_text(encoding="utf-8"))
+        self.assertIn("pythonPackages.pycairo",
+                      (ROOT / "package.nix").read_text(encoding="utf-8"))
