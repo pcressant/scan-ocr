@@ -90,10 +90,13 @@
             packages = [
               devPython
               pkgs.accerciser
+              pkgs.appstream
+              pkgs.dbus
               pkgs.desktop-file-utils
               pkgs.at-spi2-core
               pkgs.gettext
               pkgs.glib
+              pkgs.imagemagick
               pkgs.gobject-introspection
               pkgs.gtk4
               pkgs.libadwaita
