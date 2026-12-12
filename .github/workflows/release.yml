@@ -52,8 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
+            # An existing release keeps its notes, which may be hand-written.
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --notes-file notes.md
           else
             gh release create "$TAG" dist/* --title "ScanOCR ${TAG#v}" --notes-file notes.md
           fi
