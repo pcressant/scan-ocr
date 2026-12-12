@@ -6,7 +6,7 @@ import locale
 import os
 from typing import Iterable, Protocol
 
-SCHEMA_ID = "org.scanocr.ScanOCR"
+SCHEMA_ID = "io.github.pcressant.ScanOCR"
 
 # The schema range; a value outside it is refused silently by GSettings.
 MINIMUM_WINDOW_SIZE = 360

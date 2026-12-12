@@ -45,16 +45,16 @@ Before starting ScanOCR, monitor its signal in another terminal:
 
 ```sh
 gdbus monitor --session \
-  --dest org.scanocr.ScanOCR \
-  --object-path /org/scanocr/ScanOCR/PageEvents
+  --dest io.github.pcressant.ScanOCR \
+  --object-path /io/github/pcressant/ScanOCR/PageEvents
 ```
 
 After ScanOCR starts, the exported interface can be inspected with:
 
 ```sh
 gdbus introspect --session \
-  --dest org.scanocr.ScanOCR \
-  --object-path /org/scanocr/ScanOCR/PageEvents
+  --dest io.github.pcressant.ScanOCR \
+  --object-path /io/github/pcressant/ScanOCR/PageEvents
 ```
 
 Each successful real scan must produce exactly one `PageReady('page-…')`
@@ -372,7 +372,7 @@ window code, not the compositor.
    the size it had before it was maximized, not at the maximized size.
 4. Repeat steps 1 to 3 under both X11 and Wayland: the maximized state is reported
    on different paths and only Wayland reports it asynchronously.
-5. Confirm with `gsettings list-recursively org.scanocr.ScanOCR | grep window`
+5. Confirm with `gsettings list-recursively io.github.pcressant.ScanOCR | grep window`
    that `window-width`, `window-height`, and `window-maximized` hold the expected
    values immediately after ScanOCR quits.
 6. Check that restoring a maximized window does not disturb the validated new-page

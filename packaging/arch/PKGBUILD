@@ -78,7 +78,7 @@ check() {
   cd "$srcdir/$_pkgname"
   local schemas="$srcdir/schemas"
   install -d "$schemas" "$srcdir/home"
-  install -m644 scanocr/data/org.scanocr.ScanOCR.gschema.xml "$schemas/"
+  install -m644 scanocr/data/io.github.pcressant.ScanOCR.gschema.xml "$schemas/"
   glib-compile-schemas --strict "$schemas"
 
   # The interface tests need a display; none of them reaches a scanner, a
@@ -88,7 +88,7 @@ check() {
     xvfb-run -a python -m unittest -v
 
   glib-compile-schemas --strict --dry-run scanocr/data
-  desktop-file-validate scanocr/data/org.scanocr.ScanOCR.desktop
+  desktop-file-validate scanocr/data/io.github.pcressant.ScanOCR.desktop
 }
 
 package() {
@@ -96,9 +96,9 @@ package() {
   python -m installer --destdir="$pkgdir" dist/*.whl
 
   # The glib2 hook recompiles the schema directory on install and removal.
-  install -Dm644 scanocr/data/org.scanocr.ScanOCR.gschema.xml \
+  install -Dm644 scanocr/data/io.github.pcressant.ScanOCR.gschema.xml \
     -t "$pkgdir/usr/share/glib-2.0/schemas"
-  install -Dm644 scanocr/data/org.scanocr.ScanOCR.desktop \
+  install -Dm644 scanocr/data/io.github.pcressant.ScanOCR.desktop \
     -t "$pkgdir/usr/share/applications"
 
   for catalog in po/*.mo; do

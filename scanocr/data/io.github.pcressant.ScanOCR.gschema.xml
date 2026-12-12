@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="scanocr">
-  <schema id="org.scanocr.ScanOCR" path="/org/scanocr/ScanOCR/">
+  <!-- The path predates the io.github application id and is kept so that
+       dconf still holds the preferences saved under the former id. -->
+  <schema id="io.github.pcressant.ScanOCR" path="/org/scanocr/ScanOCR/">
     <key name="interface-language" type="s">
       <default>''</default>
       <summary>Interface language</summary>

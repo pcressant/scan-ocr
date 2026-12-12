@@ -15,7 +15,7 @@ from scanocr import APPLICATION_ID
 from scanocr.settings import WHITE_POINTS, AppSettings, SCHEMA_ID
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA = ROOT / "scanocr" / "data" / "org.scanocr.ScanOCR.gschema.xml"
+SCHEMA = ROOT / "scanocr" / "data" / "io.github.pcressant.ScanOCR.gschema.xml"
 DESKTOP = ROOT / "scanocr" / "data" / f"{APPLICATION_ID}.desktop"
 
 
@@ -85,6 +85,11 @@ class SchemaTests(unittest.TestCase):
         schema = ElementTree.parse(SCHEMA).getroot().find("schema")
         self.assertEqual(schema.get("id"), SCHEMA_ID)
         return [key.get("name") for key in schema.findall("key")]
+
+    def test_the_dconf_path_survives_the_application_id_change(self):
+        # Preferences saved before the io.github id live under this path.
+        schema = ElementTree.parse(SCHEMA).getroot().find("schema")
+        self.assertEqual(schema.get("path"), "/org/scanocr/ScanOCR/")
 
     def test_every_schema_key_is_reachable_through_the_settings(self):
         for key in self.schema_keys():

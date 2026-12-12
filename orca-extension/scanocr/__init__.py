@@ -13,11 +13,11 @@ from orca.extension import Extension, get_translation
 _translation = get_translation(__file__)
 _ = _translation.gettext
 
-_APPLICATION_BUS_NAME = "org.scanocr.ScanOCR"
+_APPLICATION_BUS_NAME = "io.github.pcressant.ScanOCR"
 _APPLICATION_NAME = "ScanOCR"
 _WINDOW_NAME = "ScanOCR"
-_OBJECT_PATH = "/org/scanocr/ScanOCR/PageEvents"
-_INTERFACE_NAME = "org.scanocr.ScanOCR.PageEvents"
+_OBJECT_PATH = "/io/github/pcressant/ScanOCR/PageEvents"
+_INTERFACE_NAME = "io.github.pcressant.ScanOCR.PageEvents"
 _RETRY_INTERVAL_MS = 50
 _MAX_RETRIES = 20
 
@@ -27,7 +27,7 @@ class ScanOCRIntegration(Extension):
 
     GROUP_LABEL = _("ScanOCR Integration")
     DESCRIPTION = _("Reads a newly scanned ScanOCR page with Orca Say All.")
-    VERSION = "0.3"
+    VERSION = "0.4"
 
     def __init__(self) -> None:
         self._bus: Gio.DBusConnection | None = None

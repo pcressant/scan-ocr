@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from gi.repository import Gio, GLib
 
-OBJECT_PATH = "/org/scanocr/ScanOCR/PageEvents"
-INTERFACE_NAME = "org.scanocr.ScanOCR.PageEvents"
+OBJECT_PATH = "/io/github/pcressant/ScanOCR/PageEvents"
+INTERFACE_NAME = "io.github.pcressant.ScanOCR.PageEvents"
 
 _INTERFACE_XML = f"""
 <node>

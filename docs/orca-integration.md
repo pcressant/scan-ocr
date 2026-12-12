@@ -16,11 +16,11 @@ Current upstream references:
 
 ## Boundary
 
-ScanOCR owns the session-bus name `org.scanocr.ScanOCR` and exports the signal:
+ScanOCR owns the session-bus name `io.github.pcressant.ScanOCR` and exports the signal:
 
 ```text
-path:      /org/scanocr/ScanOCR/PageEvents
-interface: org.scanocr.ScanOCR.PageEvents
+path:      /io/github/pcressant/ScanOCR/PageEvents
+interface: io.github.pcressant.ScanOCR.PageEvents
 signal:    PageReady(s page_id, i offset)
 ```
 

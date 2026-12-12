@@ -81,7 +81,7 @@ let
       ''
         schemaDir="$out/share/glib-2.0/schemas"
         mkdir -p "$schemaDir"
-        cp ${./scanocr/data/org.scanocr.ScanOCR.gschema.xml} "$schemaDir/"
+        cp ${./scanocr/data/io.github.pcressant.ScanOCR.gschema.xml} "$schemaDir/"
         glib-compile-schemas --strict "$schemaDir"
       '';
 in
@@ -130,12 +130,12 @@ stdenvNoCC.mkDerivation {
 
     testSchemaDir="$TMPDIR/scanocr-schemas"
     mkdir -p "$testSchemaDir"
-    cp scanocr/data/org.scanocr.ScanOCR.gschema.xml "$testSchemaDir/"
+    cp scanocr/data/io.github.pcressant.ScanOCR.gschema.xml "$testSchemaDir/"
     glib-compile-schemas --strict "$testSchemaDir"
     GSETTINGS_SCHEMA_DIR="$testSchemaDir" PYTHONPATH="$PWD" \
       xvfb-run -a ${python}/bin/python3 -m unittest -v
     glib-compile-schemas --strict --dry-run scanocr/data
-    desktop-file-validate scanocr/data/org.scanocr.ScanOCR.desktop
+    desktop-file-validate scanocr/data/io.github.pcressant.ScanOCR.desktop
   '';
 
   installPhase = ''
@@ -144,8 +144,8 @@ stdenvNoCC.mkDerivation {
     cp -r scanocr "$out/lib/scanocr"
     # The test phase leaves byte-code caches beside the sources.
     find "$out/lib/scanocr" -type d -name __pycache__ -prune -exec rm -rf -- {} +
-    install -Dm644 scanocr/data/org.scanocr.ScanOCR.desktop \
-      "$out/share/applications/org.scanocr.ScanOCR.desktop"
+    install -Dm644 scanocr/data/io.github.pcressant.ScanOCR.desktop \
+      "$out/share/applications/io.github.pcressant.ScanOCR.desktop"
     makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
       --add-flags "-m scanocr" \
       --prefix PYTHONPATH : "$out/lib" \

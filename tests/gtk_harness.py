@@ -294,7 +294,7 @@ def application():
     existing = _state.get("application")
     if existing is None:
         existing = Adw.Application(
-            application_id="org.scanocr.ScanOCR.Tests",
+            application_id="io.github.pcressant.ScanOCR.Tests",
             flags=Gio.ApplicationFlags.NON_UNIQUE,
         )
         existing.register(None)
