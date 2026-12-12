@@ -72,7 +72,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Build with makepkg
+        shell: bash
         run: |
+          set -o pipefail
           useradd --create-home builder
           echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
           git config --system --add safe.directory '*'
@@ -86,7 +88,16 @@ jobs:
           sed -i "s|git+https://github.com/pcressant/scan-ocr.git|git+file://$GITHUB_WORKSPACE#commit=$(git rev-parse HEAD)|" \
             "$build/PKGBUILD"
           cd "$build"
-          sudo -u builder makepkg --syncdeps --noconfirm --cleanbuild
+          status=0
+          sudo -u builder makepkg --syncdeps --noconfirm --cleanbuild 2>&1 \
+            | tee makepkg.log || status=$?
+          if [[ $status -ne 0 ]]; then
+            # Annotations stay readable without signing in, unlike job logs.
+            tail -n 60 makepkg.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' \
+              | sed 's/^/::error title=makepkg failed::/'
+            echo
+            exit "$status"
+          fi
       - name: Inspect the package
         run: |
           package="$(ls /home/builder/build/*.pkg.tar.zst)"
