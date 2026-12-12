@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in ScanOCR does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ScanOCR version
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: Arch Linux, GNOME 49, Wayland
+  - type: input
+    id: assistive
+    attributes:
+      label: Screen reader or other assistive technology
+      description: For example Orca 49 with the ScanOCR extension, or none.
+  - type: input
+    id: scanner
+    attributes:
+      label: Scanner, if the problem concerns scanning
+      description: The model and the SANE backend, as `scanimage -L` lists it.
+  - type: textarea
+    id: log
+    attributes:
+      label: Terminal output
+      description: Start ScanOCR with `scanocr` in a terminal and paste what it prints.
+      render: text

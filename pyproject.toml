@@ -29,5 +29,19 @@ include-package-data = false
 [tool.setuptools.package-data]
 scanocr = ["data/*.gschema.xml", "data/*.desktop"]
 
+[tool.ruff]
+target-version = "py311"
+extend-exclude = ["packaging/arch/pkg", "packaging/arch/src", "packaging/arch/scanocr"]
+
+[tool.ruff.lint]
+# Correctness only: the code base is not reformatted to a house style.
+select = ["E4", "E7", "E9", "F"]
+# gi.require_version() must run before the gi.repository imports.
+ignore = ["E402"]
+
+[tool.ruff.lint.per-file-ignores]
+# Compact one-line fakes keep the test doubles readable.
+"tests/*" = ["E702", "E731"]
+
 [tool.setuptools.dynamic]
 version = { attr = "scanocr.__version__" }

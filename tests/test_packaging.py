@@ -209,8 +209,10 @@ class MetainfoTests(unittest.TestCase):
         )
 
     def test_the_latest_release_is_not_newer_than_the_package(self):
+        def as_tuple(text: str) -> tuple[int, ...]:
+            return tuple(int(part) for part in text.split("."))
+
         latest = self.root.find("releases/release").get("version")
-        as_tuple = lambda text: tuple(int(part) for part in text.split("."))
         self.assertLessEqual(as_tuple(latest), as_tuple(scanocr.__version__))
 
     def test_every_screenshot_exists_in_the_repository(self):

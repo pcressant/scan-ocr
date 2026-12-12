@@ -1,7 +1,7 @@
 import unittest
 
 try:
-    from gi.repository import Gio, GLib
+    from gi.repository import Gio
 
     from scanocr.page_ready import INTERFACE_NAME, OBJECT_PATH, PageReadyEmitter
 except ImportError:

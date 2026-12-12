@@ -62,6 +62,11 @@
         }
       );
 
+      # The package's check phase runs the whole test suite under Xvfb.
+      checks = forAllSystems (system: {
+        scanocr = (packagesFor system).scanocr;
+      });
+
       apps = forAllSystems (
         system:
         let
@@ -71,10 +76,12 @@
           scanocr = {
             type = "app";
             program = "${local.scanocr}/bin/scanocr";
+            inherit (local.scanocr) meta;
           };
           default = {
             type = "app";
             program = "${local.scanocr}/bin/scanocr";
+            inherit (local.scanocr) meta;
           };
         }
       );

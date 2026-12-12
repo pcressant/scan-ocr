@@ -1,0 +1,28 @@
+name: Accessibility problem
+description: Something is hard or impossible to do with the keyboard or a screen reader
+labels: [accessibility]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is difficult
+      description: The task, the keys you pressed, and what was spoken or shown.
+    validations:
+      required: true
+  - type: input
+    id: assistive
+    attributes:
+      label: Assistive technology and version
+      placeholder: Orca 49, with or without the ScanOCR extension
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ScanOCR version
+      placeholder: 0.2.0
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: NixOS 26.05, GNOME, Wayland

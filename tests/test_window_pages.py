@@ -58,7 +58,7 @@ class NewPageTests(GtkTestCase):
 
     def test_an_unfocused_editor_is_never_announced(self):
         self.shorten_retries()
-        self.window._editor_has_focus = lambda: False  # noqa: overrides assume_editor_focus
+        self.window._editor_has_focus = lambda: False  # Overrides assume_editor_focus.
         report = io.StringIO()
         with contextlib.redirect_stdout(report):
             page = self.add_pages(1)[0]
