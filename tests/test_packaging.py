@@ -17,6 +17,8 @@ from scanocr.settings import WHITE_POINTS, AppSettings, SCHEMA_ID
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "scanocr" / "data" / "io.github.pcressant.ScanOCR.gschema.xml"
 DESKTOP = ROOT / "scanocr" / "data" / f"{APPLICATION_ID}.desktop"
+ICONS = ROOT / "scanocr" / "data" / "icons"
+METAINFO = ROOT / "scanocr" / "data" / f"{APPLICATION_ID}.metainfo.xml"
 
 
 def pyproject() -> dict:
@@ -163,6 +165,22 @@ class DesktopEntryTests(unittest.TestCase):
                 self.assertIn(f"{key}[fr]", self.entry)
                 self.assertNotEqual(self.entry[f"{key}[fr]"], self.entry[key])
 
+    def test_it_names_the_icon_after_the_application_id(self):
+        self.assertEqual(self.entry["Icon"], APPLICATION_ID)
+
+    def test_the_named_icons_are_valid_svg_files(self):
+        for name in (APPLICATION_ID, f"{APPLICATION_ID}-symbolic"):
+            with self.subTest(icon=name):
+                root = ElementTree.parse(ICONS / f"{name}.svg").getroot()
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+
+    def test_the_packages_install_both_icons(self):
+        for recipe in ("package.nix", "packaging/arch/PKGBUILD"):
+            text = (ROOT / recipe).read_text(encoding="utf-8")
+            with self.subTest(recipe=recipe):
+                self.assertIn("hicolor/scalable/apps", text)
+                self.assertIn("hicolor/symbolic/apps", text)
+
     def test_the_entry_passes_the_freedesktop_validator(self):
         validator = shutil.which("desktop-file-validate")
         if validator is None:
@@ -175,3 +193,46 @@ class DesktopEntryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MetainfoTests(unittest.TestCase):
+    def setUp(self):
+        self.root = ElementTree.parse(METAINFO).getroot()
+
+    def test_it_describes_the_application_id_and_its_desktop_entry(self):
+        self.assertEqual(self.root.findtext("id"), APPLICATION_ID)
+        self.assertEqual(self.root.findtext("launchable"), DESKTOP.name)
+
+    def test_its_license_matches_the_project(self):
+        self.assertEqual(
+            self.root.findtext("project_license"), pyproject()["project"]["license"]
+        )
+
+    def test_the_latest_release_is_not_newer_than_the_package(self):
+        latest = self.root.find("releases/release").get("version")
+        as_tuple = lambda text: tuple(int(part) for part in text.split("."))
+        self.assertLessEqual(as_tuple(latest), as_tuple(scanocr.__version__))
+
+    def test_every_screenshot_exists_in_the_repository(self):
+        prefix = "https://raw.githubusercontent.com/pcressant/scan-ocr/main/"
+        images = self.root.findall("screenshots/screenshot/image")
+        self.assertTrue(images)
+        for image in images:
+            with self.subTest(image=image.text):
+                self.assertTrue(image.text.startswith(prefix))
+                self.assertTrue((ROOT / image.text.removeprefix(prefix)).is_file())
+
+    def test_the_packages_install_it(self):
+        for recipe in ("package.nix", "packaging/arch/PKGBUILD"):
+            with self.subTest(recipe=recipe):
+                self.assertIn("share/metainfo", (ROOT / recipe).read_text(encoding="utf-8"))
+
+    def test_it_passes_the_appstream_validator(self):
+        validator = shutil.which("appstreamcli")
+        if validator is None:
+            self.skipTest("appstreamcli is not installed")
+        result = subprocess.run(
+            [validator, "validate", "--no-net", str(METAINFO)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

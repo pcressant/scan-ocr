@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Patrick Cressant -->
+<component type="desktop-application">
+  <id>io.github.pcressant.ScanOCR</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>ScanOCR</name>
+  <summary>Scan documents and read their text with a screen reader</summary>
+  <summary xml:lang="fr">Numériser des documents et lire leur texte avec un lecteur d’écran</summary>
+
+  <description>
+    <p>
+      ScanOCR acquires a page from a flatbed scanner, straightens it, and
+      recognizes its text, which then appears in an editable document ready to
+      be read. It is designed first for blind and visually impaired people and
+      works entirely with the keyboard.
+    </p>
+    <p xml:lang="fr">
+      ScanOCR numérise une page sur un scanner à plat, la redresse et en
+      reconnaît le texte, qui apparaît ensuite dans un document modifiable prêt
+      à être lu. Il est conçu d’abord pour les personnes aveugles et malvoyantes
+      et s’utilise entièrement au clavier.
+    </p>
+    <ul>
+      <li>Automatic page orientation and optional image cleanup</li>
+      <li xml:lang="fr">Orientation automatique des pages et nettoyage facultatif de l’image</li>
+      <li>All pages in one continuous text with page headings</li>
+      <li xml:lang="fr">Toutes les pages dans un texte continu avec des titres de page</li>
+      <li>Optional Orca integration that reads each new page aloud</li>
+      <li xml:lang="fr">Intégration facultative à Orca qui lit chaque nouvelle page à voix haute</li>
+      <li>Import of image PDF documents</li>
+      <li xml:lang="fr">Importation de documents PDF images</li>
+      <li>Export to text, PNG, and PDF, and printing</li>
+      <li xml:lang="fr">Export en texte, PNG et PDF, et impression</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.pcressant.ScanOCR.desktop</launchable>
+  <provides>
+    <binary>scanocr</binary>
+    <mediatype>application/pdf</mediatype>
+  </provides>
+
+  <developer id="io.github.pcressant">
+    <name>Patrick Cressant</name>
+  </developer>
+  <url type="homepage">https://github.com/pcressant/scan-ocr</url>
+  <url type="bugtracker">https://github.com/pcressant/scan-ocr/issues</url>
+  <url type="vcs-browser">https://github.com/pcressant/scan-ocr</url>
+  <url type="help">https://github.com/pcressant/scan-ocr/blob/main/docs/user-guide.en.md</url>
+
+  <translation type="gettext">scanocr</translation>
+  <content_rating type="oars-1.1"/>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+  </branding>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Recognized pages in one continuous text</caption>
+      <caption xml:lang="fr">Les pages reconnues dans un texte continu</caption>
+      <image>https://raw.githubusercontent.com/pcressant/scan-ocr/main/docs/screenshots/main-window.png</image>
+      <image xml:lang="fr">https://raw.githubusercontent.com/pcressant/scan-ocr/main/docs/screenshots/main-window.fr.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Page context menu with rotation, printing, and saving</caption>
+      <caption xml:lang="fr">Menu contextuel de la page avec rotation, impression et enregistrement</caption>
+      <image>https://raw.githubusercontent.com/pcressant/scan-ocr/main/docs/screenshots/page-menu.png</image>
+      <image xml:lang="fr">https://raw.githubusercontent.com/pcressant/scan-ocr/main/docs/screenshots/page-menu.fr.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Preferences</caption>
+      <caption xml:lang="fr">Préférences</caption>
+      <image>https://raw.githubusercontent.com/pcressant/scan-ocr/main/docs/screenshots/preferences.png</image>
+      <image xml:lang="fr">https://raw.githubusercontent.com/pcressant/scan-ocr/main/docs/screenshots/preferences.fr.png</image>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="0.2.0" date="2026-09-20">
+      <description>
+        <p>Continuous multi-page text, image PDF import, exports and printing, background whitening, and packaging for Nix and Arch Linux.</p>
+      </description>
+    </release>
+  </releases>
+</component>

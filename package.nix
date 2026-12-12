@@ -4,6 +4,7 @@
 {
   lib,
   stdenvNoCC,
+  appstream,
   runCommand,
   at-spi2-core,
   desktop-file-utils,
@@ -102,6 +103,7 @@ stdenvNoCC.mkDerivation {
   src = ./.;
 
   nativeBuildInputs = [
+    appstream
     desktop-file-utils
     glib
     # Puts the typelibs of buildInputs on GI_TYPELIB_PATH for checkPhase.
@@ -136,6 +138,7 @@ stdenvNoCC.mkDerivation {
       xvfb-run -a ${python}/bin/python3 -m unittest -v
     glib-compile-schemas --strict --dry-run scanocr/data
     desktop-file-validate scanocr/data/io.github.pcressant.ScanOCR.desktop
+    appstreamcli validate --no-net scanocr/data/io.github.pcressant.ScanOCR.metainfo.xml
   '';
 
   installPhase = ''
@@ -146,6 +149,12 @@ stdenvNoCC.mkDerivation {
     find "$out/lib/scanocr" -type d -name __pycache__ -prune -exec rm -rf -- {} +
     install -Dm644 scanocr/data/io.github.pcressant.ScanOCR.desktop \
       "$out/share/applications/io.github.pcressant.ScanOCR.desktop"
+    install -Dm644 scanocr/data/icons/io.github.pcressant.ScanOCR.svg \
+      -t "$out/share/icons/hicolor/scalable/apps"
+    install -Dm644 scanocr/data/icons/io.github.pcressant.ScanOCR-symbolic.svg \
+      -t "$out/share/icons/hicolor/symbolic/apps"
+    install -Dm644 scanocr/data/io.github.pcressant.ScanOCR.metainfo.xml \
+      -t "$out/share/metainfo"
     makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
       --add-flags "-m scanocr" \
       --prefix PYTHONPATH : "$out/lib" \

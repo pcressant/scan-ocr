@@ -1919,6 +1919,8 @@ class ScanOCRApplication(Adw.Application):
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         GLib.set_application_name(APPLICATION_NAME)
+        # Window managers without the desktop entry still show the packaged icon.
+        Gtk.Window.set_default_icon_name(APPLICATION_ID)
         self.settings = AppSettings()
         language = effective_interface_language(
             self.settings.interface_language,
