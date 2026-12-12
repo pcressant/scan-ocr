@@ -23,7 +23,7 @@ jobs:
           ref: ${{ env.TAG }}
           # The notes come from the default branch, so older tags have them too.
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Check that the tag matches the package version
