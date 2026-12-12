@@ -2,7 +2,7 @@
 
 pkgname=scanocr-git
 _pkgname=scanocr
-pkgver=0.0.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Accessible GTK4 scanning and OCR application read with a screen reader"
 arch=('any')

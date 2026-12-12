@@ -5,3 +5,10 @@ __pycache__/
 result
 result-*
 dist/
+
+# makepkg working directories and built packages
+packaging/arch/pkg/
+packaging/arch/src/
+packaging/arch/scanocr/
+packaging/arch/*.pkg.tar*
+packaging/arch/*.log
