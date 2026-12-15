@@ -25,6 +25,10 @@ All notable changes to ScanOCR are recorded here. The format follows
   package with its test suite, and the Arch Linux package.
 - Release automation: pushing a `v*` tag publishes a GitHub release with the
   source archive, the wheel, and the notes from this file.
+- The optional Orca extension can be installed without the repository: the
+  Nix package now ships it with `scanocr-install-orca-extension`, like the
+  Arch package, and each release carries a stand-alone
+  `scanocr-orca-extension-X.Y.Z.tar.gz`. The user guides describe each route.
 
 ## [0.2.0] - 2026-10-22
 

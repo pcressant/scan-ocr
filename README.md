@@ -217,7 +217,14 @@ orca --replace
 
 The script looks for the extension beside itself, then under the `share`
 directory of the same prefix, so the copy installed by a package works as
-`scanocr-install-orca-extension`.
+`scanocr-install-orca-extension`. Both the Arch package and `package.nix`
+install the extension under `share/scanocr/orca-extension/scanocr` with that
+helper.
+
+Without the repository or such a package, each GitHub release also carries
+`scanocr-orca-extension-X.Y.Z.tar.gz`, built by
+`scripts/build-orca-extension-archive.py`. It keeps the repository layout, so
+the same `./scripts/install-orca-extension.sh` runs from its top directory.
 
 The script replaces the existing ScanOCR extension copy, removes Python cache
 files, and runs Orca's approval command. The equivalent manual commands are:
@@ -285,5 +292,5 @@ To release, set `__version__` in `scanocr/__init__.py`, move the
 **Unreleased** notes of [CHANGELOG.md](CHANGELOG.md) under the new version,
 add a `<release>` to the AppStream metadata, commit, and push a matching
 `vX.Y.Z` tag. The release workflow then publishes the GitHub release with the
-source archive, the wheel, and those notes. An existing tag can be published
+source archive, the wheel, the Orca extension archive, and those notes. An existing tag can be published
 from the **Release** workflow's *Run workflow* button.

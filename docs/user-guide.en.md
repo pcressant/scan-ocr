@@ -44,12 +44,30 @@ nix run .
 ### Optional Orca extension
 
 With the optional ScanOCR extension for Orca, Orca automatically starts reading
-each newly scanned page. Install and approve it with:
+each newly scanned page. How to install and approve it depends on how ScanOCR
+was installed:
 
-```sh
-./scripts/install-orca-extension.sh
-orca --replace
-```
+- **With the Arch Linux or Nix package**, the extension is already on the
+  system. Run:
+
+  ```sh
+  scanocr-install-orca-extension
+  orca --replace
+  ```
+
+- **Otherwise**, download `scanocr-orca-extension-X.Y.Z.tar.gz`, where `X.Y.Z`
+  is your ScanOCR version, from the
+  [releases page](https://github.com/pcressant/scan-ocr/releases), then run:
+
+  ```sh
+  tar xf scanocr-orca-extension-X.Y.Z.tar.gz
+  cd scanocr-orca-extension-X.Y.Z
+  ./scripts/install-orca-extension.sh
+  orca --replace
+  ```
+
+- **From a copy of the source code**, run `./scripts/install-orca-extension.sh`
+  then `orca --replace` from its top directory.
 
 Reinstall and approve the extension again after every ScanOCR update that changes
 it. Without the extension, everything else works; you simply start reading

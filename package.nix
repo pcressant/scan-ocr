@@ -155,6 +155,16 @@ stdenvNoCC.mkDerivation {
       -t "$out/share/icons/hicolor/symbolic/apps"
     install -Dm644 scanocr/data/io.github.pcressant.ScanOCR.metainfo.xml \
       -t "$out/share/metainfo"
+    # The optional Orca extension, with the helper that approves it per user.
+    # The helper finds the extension under the share directory of its prefix.
+    install -Dm644 orca-extension/scanocr/__init__.py \
+      -t "$out/share/scanocr/orca-extension/scanocr"
+    for catalog in orca-extension/scanocr/locale/*/LC_MESSAGES/scanocr.mo; do
+      install -Dm644 "$catalog" \
+        "$out/share/scanocr/orca-extension/scanocr/''${catalog#orca-extension/scanocr/}"
+    done
+    install -Dm755 scripts/install-orca-extension.sh \
+      "$out/bin/scanocr-install-orca-extension"
     makeWrapper ${python}/bin/python3 "$out/bin/scanocr" \
       --add-flags "-m scanocr" \
       --prefix PYTHONPATH : "$out/lib" \
